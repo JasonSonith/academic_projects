@@ -17,7 +17,6 @@ output_txt.mkdir(exist_ok = True)
 
 #all stream data for each trace
 data = {
-    "timestamp": None,
     "amplitude": None
 }
 
@@ -32,22 +31,8 @@ metadata = {
 
 #mseed specific data
 mseed_data = {
-    """
-    data quality is a single character describing the quality of data (D,R,Q,M)
-    D: Raw data with no quality control
-    R: Raw data with some quality control
-    Q: Quality controlled data
-    M: Merged data from multiple locations
-    """
-    "dataquality": None,
-
-    """
-    Encoding describes how the amplitude values are stored or compressed in binary files
-    which includes compresed integers (most common), raw integers, floating points,
-    and the ASCII text representation
-    """
-    "encoding": None,
-
+    "dataquality": None, #D: Raw data, R: raw with quality control, Q: Quality controlled, M: Merged
+    "encoding": None, #how amplitudes values are stored (compressed ints, floats, ASCII)
     "record_length": None #size of each mseed block in bytes
 }
 
@@ -71,9 +56,6 @@ def mseed_parser(file):
         stats = trace.stats
         metadata.update({key: getattr(stats,key, None) for key in metadata})
 
-        #timestamp for each sample
-        times = [attributes["start_time"] + (i / attributes["sampling_rate"]) for i in range (len(attributes["amplitude"]))]
-
         #mseed specific metadata
         mseed_stats = getattr(stats, "mseed", None)
 
@@ -87,35 +69,39 @@ def mseed_parser(file):
         output = Path(output_csv) / (file.stem + ".csv")
         with open(output, 'w', newline = '') as f:
             writer = csv.writer(f)
-            writer.writerow(attributes.keys()) #puts attributes key values as headers on first row
 
+            #creating header from all attributes and writing them to csv header
+            headers = [key for d in attributes.values() for key in d.keys()]
+            writer.writerow(headers)
             # putting relavant data associated with timestamp in each row
-            for t,d in zip(times,data):
+            for timestamp,amp in zip(times,data["amplitude"]):
                 writer.writerow([
-                    t,d,
-                    network,
-                    station,
-                    location,
-                    channel,
-                    sampling_rate,
-                    start_time,
-                    data_quality,
-                    encoding,
-                    record_length
+                    timestamp,
+                    amp,
+                    #unpacks metadata and mseed data
+                    *metadata.values(),
+                    *mseed_data.values()
                 ])
+
 
         #writing to a text file
         txt_output = Path(output_txt) / (file.stem + ".txt")
         with open (txt_output, 'w') as f:
             #writing attributes
-            f.write("\t".join(attributes)+ "\n")
+            f.write("\t".join(headers)+ "\n")
             
-            for t,d in zip(times,data):
-                pass
+            for timestamp, amp in zip(times, data["amplitude"]):
+                row = [
+                    str(timestamp),
+                    str(amp),
+                    *[str(value) for value in metadata.values()],
+                    *[str(value) for value in mseed_data.values()]
+                ]
+                f.write("\t".join(row) + "\n")
 
 
     print(f"Finished writing {file} to {output}!")
-    print(f"Finished writing {file} to {txt_output}\n")
+    print(f"Finished writing {file} to {txt_output}\n!")
 
 def main():
     for file in path.glob("*.mseed"):
