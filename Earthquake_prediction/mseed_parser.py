@@ -17,6 +17,7 @@ output_txt.mkdir(exist_ok = True)
 
 #all stream data for each trace
 data = {
+    "timestamp": None,
     "amplitude": None
 }
 
@@ -64,7 +65,7 @@ def mseed_parser(file):
             mseed_data.update({key: getattr(mseed_stats, key, None) for key in mseed_data})
         
         #timestamp for each sample
-        times = [metadata["starttime"] + (i / metadata["sampling_rate"]) for i in range (len(data["amplitude"]))]
+        data["timestamp"] = [metadata["starttime"] + (i / metadata["sampling_rate"]) for i in range (len(data["amplitude"]))]
 
         output = Path(output_csv) / (file.stem + ".csv")
         with open(output, 'w', newline = '') as f:
@@ -73,16 +74,12 @@ def mseed_parser(file):
             #creating header from all attributes and writing them to csv header
             headers = [key for d in attributes.values() for key in d.keys()]
             writer.writerow(headers)
-            # putting relavant data associated with timestamp in each row
-            for timestamp,amp in zip(times,data["amplitude"]):
-                writer.writerow([
-                    timestamp,
-                    amp,
-                    #unpacks metadata and mseed data
-                    *metadata.values(),
-                    *mseed_data.values()
-                ])
 
+            # putting relavant data associated with timestamp in each row
+            for timestamp,amp in zip(data["timestamp"],data["amplitude"]):
+                writer.writerow([
+                    *[v for v in attributes.values() for v in v.values()]
+                ])
 
         #writing to a text file
         txt_output = Path(output_txt) / (file.stem + ".txt")
@@ -90,13 +87,12 @@ def mseed_parser(file):
             #writing attributes
             f.write("\t".join(headers)+ "\n")
             
-            for timestamp, amp in zip(times, data["amplitude"]):
+            for timestamp, amp in zip(data["timestamp"], data["amplitude"]):
+
                 row = [
-                    str(timestamp),
-                    str(amp),
-                    *[str(value) for value in metadata.values()],
-                    *[str(value) for value in mseed_data.values()]
+                    *[str(v) for v in attributes.values() for v in v.values()]
                 ]
+                
                 f.write("\t".join(row) + "\n")
 
 
