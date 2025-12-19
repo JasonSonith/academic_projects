@@ -42,7 +42,7 @@ mseed_data = {
 attributes = {}
 
 #parsing all data from each trace
-def get_trace_data(stream, trace):
+def get_trace_data(trace):
     #getting amplitude values
     data["amplitude"] = trace.data
 
@@ -62,6 +62,7 @@ def get_trace_data(stream, trace):
 
     #puts all data values in a single dict
     attributes = {**data, **metadata, **mseed_data}
+    return attributes
 
 def mseed_parser(file):
     print(f"Parsing {file}...")
@@ -77,10 +78,10 @@ def mseed_parser(file):
         #getting all sensors
         sensor= f"{trace.stats.network}.{trace.stats.station}.{trace.stats.location}"
         sensors[sensor].append(trace)
-        num_sensors = len(sensors)
 
         #extracting trace data
-        attributes = get_trace_data(stream, trace)
+        attributes = get_trace_data(trace)
+        
 
         #write to dataframe
         dfs.append(pd.DataFrame(attributes))
@@ -93,20 +94,21 @@ def mseed_parser(file):
     df.to_csv(output, index = False)
 
     #Writing file per station/location
-    for station_loc, traces in sensors.items():
-        station_dfs = []
-        for trace in traces:
-            attributes = get_trace_data(stream, trace)
-            station_dfs.append(pd.DataFrame(attributes))
-        station_df = pd.concat(station_dfs, ignore_index = True)
-        station_df.to_csv(output_csv / f"{file.stem}_{station_loc}.csv", index = False)
+    for station_loc in sensors.keys():
+        network, station, location = station_loc.split('.')
+        station_df = df[
+            (df['network'] == network) &
+            (df['station'] == station) &
+            (df['location'] == location)
+            ]
+        station_df.to_csv(Path(output_csv) / f"{file.stem}_{station_loc}.csv", index = False)
 
     #writing to a text file
     txt_output = Path(output_txt) / (file.stem + ".txt")
     df.to_csv(txt_output, index = False, sep='\t')
 
-    #getting number of records
-    num_records = len(df['number_of_records'])
+    num_sensors = len(sensors)
+    num_records = df['number_of_records'].iloc[0]
 
     #getting timestamp from first and last record
     first_timestamp = df['timestamp'].iloc[0]
@@ -117,7 +119,7 @@ def mseed_parser(file):
     print(f"Number of records in {file}: {num_records}")
     print(f"Timestamp at first record: {first_timestamp}")
     print(f"Timestamp at last record: {last_timestamp}")
-    print(f"{file} has {num_sensors} sensors: {sensors.keys()}")
+    print(f"{file} has {num_sensors} sensor(s): {list(sensors.keys())}")
     print('=' * 60)
 
 def main():
