@@ -1,8 +1,9 @@
 import argparse
-import csv
 import numpy as np
 from obspy import read
+import os
 from pathlib import Path
+import pandas as pd
 
 parser = argparse.ArgumentParser(description = "Tool to parse mseed into txt and csv")
 parser.add_argument('-p','--path',type = str, required = False)
@@ -24,7 +25,7 @@ data = {
 metadata = {
     "network": None, #organization running the stations
     "station": None, #Specific seismometer location
-    "location": None, #longitude/latitude
+    "location": None, #00 for primary sensor and 10 for secondary sensor in a borehole
     "channel": None, #what is being measured and how (Sample rate, instrument type, orientation)
     "sampling_rate": None, #how many samples being processed per second
     "starttime": None, #when recordings begin
@@ -34,20 +35,18 @@ metadata = {
 mseed_data = {
     "dataquality": None, #D: Raw data, R: raw with quality control, Q: Quality controlled, M: Merged
     "encoding": None, #how amplitudes values are stored (compressed ints, floats, ASCII)
-    "record_length": None #size of each mseed block in bytes
+    "record_length": None, #size of each mseed block in bytes
+    "number_of_records": None #single data block in mseed file which is a chunk of compressed samples
 }
 
 #hashmap holding all the datavalues
-attributes = {
-    'data': data,
-    'metadata': metadata,
-    'mseed_data': mseed_data
-}
+attributes = {}
 
 def mseed_parser(file):
     print(f"Parsing {file}...")
     stream = read(file)
-    #trace data
+    
+    dfs = [] #pandas dataframe storage
 
     for trace in stream:
         #getting amplitude values
@@ -67,40 +66,34 @@ def mseed_parser(file):
         #timestamp for each sample
         data["timestamp"] = [metadata["starttime"] + (i / metadata["sampling_rate"]) for i in range (len(data["amplitude"]))]
 
-        output = Path(output_csv) / (file.stem + ".csv")
-        with open(output, 'w', newline = '') as f:
-            writer = csv.writer(f)
+        #puts all data values in a single dict
+        attributes = {**data, **metadata, **mseed_data}
 
-            #creating header from all attributes and writing them to csv header
-            headers = [key for d in attributes.values() for key in d.keys()]
-            writer.writerow(headers)
+        #write to dataframe
+        dfs.append(pd.DataFrame(attributes))
+    
+    #concatenate all traces from dfs
+    df = pd.concat(dfs, ignore_index = True)
+    
+    #writes to csv
+    output = Path(output_csv) / (file.stem + ".csv")
+    df.to_csv(output, index = False)
 
-            # putting relavant data associated with timestamp in each row
-            for timestamp,amp in zip(data["timestamp"],data["amplitude"]):
-                writer.writerow([
-                    *[v for v in attributes.values() for v in v.values()]
-                ])
+    #writing to a text file
+    txt_output = Path(output_txt) / (file.stem + ".txt")
+    df.to_csv(txt_output, index = False, sep='\t')
 
-        #writing to a text file
-        txt_output = Path(output_txt) / (file.stem + ".txt")
-        with open (txt_output, 'w') as f:
-            #writing attributes
-            f.write("\t".join(headers)+ "\n")
-            
-            for timestamp, amp in zip(data["timestamp"], data["amplitude"]):
-
-                row = [
-                    *[str(v) for v in attributes.values() for v in v.values()]
-                ]
-                
-                f.write("\t".join(row) + "\n")
-
+    #getting number of records
+    num_records = len(df['number_of_records'])
 
     print(f"Finished writing {file} to {output}!")
-    print(f"Finished writing {file} to {txt_output}\n!")
+    print(f"Finished writing {file} to {txt_output}!")
+    print(f"Number of records in {file}: {num_records}!")
+    print('=' * 60)
 
 def main():
     for file in path.glob("*.mseed"):
+        
         mseed_parser(file)
 
 if __name__ == "__main__":
