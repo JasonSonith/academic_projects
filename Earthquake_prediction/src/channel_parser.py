@@ -48,3 +48,4 @@ def get_data(file):
 
 for file in path.rglob('*.mseed'):
     get_data(file)
+    
