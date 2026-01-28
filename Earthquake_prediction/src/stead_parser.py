@@ -52,43 +52,69 @@ def export_to_csv(output_path, category, num_traces = 10):
         if not receiver_type:
             receiver_type = 'HH'
         
-        for i, channel in enumerate(channels):
+        for ch_idx, channel in enumerate(channels):
             channel_code = f"{receiver_type}{channel}"
         
             for sample_idx in range(n_samples):
                 time_offset = timedelta(seconds = sample_idx / sampling_rate)
                 timestamp = start_time + time_offset
             
-            if category == 'noise' or p_arrival is None:
-                is_earthquake = False
+                if category == 'noise' or p_arrival is None:
+                    is_earthquake = False
+                
+                else:
+                    #marks if earthquake is true or false depending on if its past p waves and before coda
+                    is_earthquake = (sample_idx >= p_arrival and (sample_idx <= coda_end or coda_end is None))
+                
+                #phase for each category
+                if category == 'noise' or p_arrival is None:
+                    phase = 'noise'
+                
+                elif sample_idx < p_arrival:
+                    phase = 'pre_event'
+                
+                elif s_arrival and sample_idx < s_arrival:
+                    phase = 'p_wave'
+                
+                elif coda_end and sample_idx <= coda_end:
+                    phase = 's_wave_coda'
+                
+                else:
+                    phase = 'post_event'
+                
+                row = {
+                    'timestamp': timestamp.isoformat() + 'Z',
+                    'amplitude' : int(waveform[ch_idx, sample_idx]),
+                    'network' : meta.get('network_code', ''),
+                    'station': meta.get('station_code', ''),
+                    'location': meta.get('station_location_code', '00') or '00',
+                    'channel': str(channel_code),
+                    'sampling_rate': sampling_rate,
+                    'start time': start_time,
+                    'is_earthquake': is_earthquake,
+                    'phase': phase,
+                    'p_arrival': p_arrival,
+                    's_arrival': s_arrival,
+                    'coda_end': coda_end,
+                    'magnitude': meta.get('source_magnitude'),
+                    'source_distance_km': meta.get('source_distance_km'),
+                    'trace_name' : meta.get('trace_name'),
+                    'num_records': len(channels) * num_traces * n_samples
+                }
+                all_rows.append(row)
             
-            else:
-                #marks if earthquake is true or false depending on if its past p waves and before coda
-                is_earthquake = (sample_idx >= p_arrival and (sample_idx <= coda_end or coda_end is None))
-            
-            #phase for each category
-            if category == 'noise' or p_arrival is None:
-                phase = 'noise'
-            
-            elif sample_idx < p_arrival:
-                phase = 'pre_event'
-            
-            elif s_arrival and sample_idx < s_arrival:
-                phase = 'p_wave'
-            
-            elif coda_end and sample_idx <= coda_end:
-                phase = 's_wave_coda'
-            
-            else:
-                phase = 'post_event'
-            
-            row = {
-                'timestamp': timestamp.isoformat + 'Z',
-                'amplitude' : int(waveform[i, sample_idx]),
-                'network' : meta.get('network', ''),
-                'station': meta.get('station', ''),
-                'location': meta.get('station_location_code', '00') or '00'
-            }
+        traces_processed += 1
+        print(f"Processed trace {traces_processed}/{num_traces} - {meta.get('trace_name')}")
+        
+    df = pd.DataFrame(all_rows)
+    
+    output = output_path / f"{category}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+    output.parent.mkdir(parents= True, exist_ok= True)
+    
+    df.to_csv(output, index = False)
+    print(f"Saved {len(df):,} records to {output}")
+    
+    return df
     
 def main():
     event = Path('csv/stead_files/event')
