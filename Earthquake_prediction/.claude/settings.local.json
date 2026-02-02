@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python stead_parser.py:*)",
+      "Bash(source venv/bin/activate)",
+      "Bash(source:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ]
+  }
+}
