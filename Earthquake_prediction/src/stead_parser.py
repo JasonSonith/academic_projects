@@ -5,6 +5,20 @@ from pathlib import Path
 import seisbench.data as sbd
 
 #for category noise for non events and 'earthquake_local' for events
+def parse_sample_value(val):
+    
+    if val is None or val == '':
+        return None
+    
+    if isinstance(val,str):
+        val = val.strip('[]')
+    
+    try:
+        return int(float(val))
+    
+    except (ValueError, TypeError):
+        return None
+    
 def export_to_csv(output_path, category, num_traces = 10):
     stead = sbd.STEAD()
     all_rows = []
@@ -27,15 +41,15 @@ def export_to_csv(output_path, category, num_traces = 10):
             break
         
         #waveform is the amplitude and meta is the info such as magnitude
-        waveform, meta = stead[i]
+        waveform, meta = stead.get_sample(i)
         
         sampling_rate = 100.0
         n_samples = waveform.shape[1]
         
         # p and s wave arrival indicies
-        p_arrival = meta.get('trace_p_arrival_sample')
-        s_arrival = meta.get('trace_s_arrival_sample')
-        coda_end = meta.get('trace_coda_end_sample')
+        p_arrival = parse_sample_value(meta.get('trace_p_arrival_sample'))
+        s_arrival = parse_sample_value(meta.get('trace_s_arrival_sample'))
+        coda_end = parse_sample_value(meta.get('trace_coda_end_sample'))
         
         #parse timestamps
         start_time_str = meta.get('trace_start_time')
@@ -118,10 +132,10 @@ def export_to_csv(output_path, category, num_traces = 10):
     
 def main():
     event = Path('csv/stead_files/event')
-    event.mkdir(exist_ok= True)
+    event.mkdir(parents= True, exist_ok= True)
     
     non_event = Path('csv/stead_files/non_event')
-    non_event.mkdir(exist_ok= True)
+    non_event.mkdir(parents= True, exist_ok= True)
     
     #exporting event file to csv first
     export_to_csv(event, 'earthquake_local')
