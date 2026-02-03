@@ -12,16 +12,11 @@ def get_target(file):
     df = df.dropna(axis=1, how='all')  # Drop entirely empty columns
 
     if file.parent.name == 'event':
-        output_dir = output / 'event'
+        df.to_csv(output / f"{file.stem}_target_NLPSA_event.csv", header = False, index = False)
     elif file.parent.name == 'non_event':
-        output_dir = output /'non_event'
-    else:
-        output_dir = output
-
-    output_dir.mkdir(parents = True, exist_ok=True)
-    df.to_csv(output_dir / f"{file.stem}_target_NLPSA.csv", header = False, index = False)
+        df.to_csv(output / f"{file.stem}_target_NLPSA_non-event.csv", header = False, index = False)
     
-    return output_dir
+    return output
 
 for file in path.rglob('*.csv'):
     output_dir = get_target(file)
