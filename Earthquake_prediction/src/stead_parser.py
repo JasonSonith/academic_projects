@@ -69,7 +69,7 @@ def generate_trace_rows(waveform, meta, category):
             yield {
                 'timestamp': timestamp.isoformat() + 'Z',
                 'amplitude': int(waveform[ch_idx, sample_idx]),
-                'network': meta.get('network_code', ''),
+                'network': meta.get('station_network_code', ''),
                 'station': meta.get('station_code', ''),
                 'location': meta.get('station_location_code', '00') or '00',
                 'channel': str(channel_code),

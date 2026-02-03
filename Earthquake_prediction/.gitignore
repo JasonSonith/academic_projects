@@ -3,3 +3,5 @@ txt/*.txt
 csv/channels/*.csv
 *.zip
 *.csv
+progress.json
+csv/
