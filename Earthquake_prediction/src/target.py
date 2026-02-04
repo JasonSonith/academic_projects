@@ -11,12 +11,10 @@ def get_target(file):
     df = df.drop(columns = 'timestamp')
     df = df.dropna(axis=1, how='all')  # Drop entirely empty columns
 
-    if file.parent.name == 'event':
-        df.to_csv(output / f"{file.stem}_target_NLPSA_event.csv", header = False, index = False)
-    elif file.parent.name == 'non_event':
-        df.to_csv(output / f"{file.stem}_target_NLPSA_non-event.csv", header = False, index = False)
+    output_file = output / f"{file.stem}_target_NLPSA.csv"
+    df.to_csv(output_file, index= False, header = False)
     
-    return output
+    return output_file
 
 for file in path.rglob('*.csv'):
     output_dir = get_target(file)

@@ -9,9 +9,12 @@ output.mkdir(exist_ok = True, parents= True)
 
 def normalize(file):
     df = pd.read_csv(file, header = None)
-    df = df.apply(pd.to_numeric)
+    label_col = df.columns[-1]
+    labels = df[label_col]
+    channel_cols = df.columns[:-1]
     
-    for col in df.columns:
+    for col in channel_cols:
+        df[col] = pd.to_numeric(df[col])
         x_max = df[col].max()
         x_min = df[col].min()
         print(f"Column: {col}, Min: {x_min}, Max: {x_max}")
@@ -20,20 +23,11 @@ def normalize(file):
             df[col] = 2 * (df[col] - x_min) / (x_max - x_min) - 1
         else:
             df[col] = 0
+
+    df[label_col] = labels.map({'True': 1, 'False': 0, True: 1, False: 0})
+    df.to_csv(output / f"{file.stem}_normalized.csv", index=False, header=False)
     
-    file_name = file.parent.name
-    
-    if file_name == 'event':
-        output_dir = output / 'event'
-    
-    elif file_name == 'non_event':
-        output_dir = output / 'non_event'
-    else:
-        output_dir = output
-    output_dir.mkdir(exist_ok=True, parents = True)
-    df.to_csv(output_dir / f"{file.stem}_normalized.csv", index=False, header=False)
-    
-    return output_dir
+    return output
 
 for file in path.rglob('*.csv'):
     print(f"Normalizing {file}...")
