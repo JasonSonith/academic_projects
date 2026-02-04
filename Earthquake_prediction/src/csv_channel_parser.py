@@ -17,6 +17,7 @@ for file in input_base.rglob('*.csv'):
     print(f"Parsing {file}...")
     
     df = pd.read_csv(file)
+<<<<<<< HEAD
     df['station_channel'] = (
         df['network'].fillna('').astype(str).str.strip() + '.' +
         df['station'].fillna('').astype(str).str.strip() + '.' +
@@ -28,27 +29,27 @@ for file in input_base.rglob('*.csv'):
     
     result = df[['timestamp', 'station_channel', 'amplitude']]
     
+=======
+>>>>>>> b688b623f694ba2597a9bcff3d4c4c6a01b0e8f1
     parent_folder = file.parent.parent.name
-
-    if parent_folder == 'event':
-        output_dir = output_base / 'event'
     
-    elif parent_folder == 'non_event':
-        output_dir = output_base / 'non_event'
-    
-    output_dir.mkdir(parents = True, exist_ok = True)
-    
-    wide = df.pivot_table (
-        index = 'timestamp',
-        columns = 'station_channel',
-        values = 'amplitude',
-        aggfunc = 'first'
-    ).reset_index()
-
-    # Drop columns that are entirely empty
-    wide = wide.dropna(axis=1, how='all')
-
-    output_file = output_dir / f"{file.stem}_wide.csv"
-    wide.to_csv(output_file, index = False)
-    print(f"Saved: {output_file}")
+    for (network, station), group in df.groupby(['network', 'station']):
+        
+        wide = group.pivot_table(
+            index = 'timestamp',
+            columns = 'channel',
+            values = 'amplitude',
+            aggfunc= 'first'
+        ).reset_index()
+        
+        earthquake_map = group.groupby('timestamp')['is_earthquake'].first()
+        wide['is_earthquake'] = wide['timestamp'].map(earthquake_map)
+        output_base.mkdir(parents= True, exist_ok= True)
+        
+        net_str = str(network).strip() if pd.notna(network) else ''
+        sta_str = str(station).strip() if pd.notna(station) else ''
+        output_file = output_base / f"{net_str}.{sta_str}_{file.stem}_{parent_folder}.csv"
+        wide.to_csv(output_file, index = False)
+        print(f"Saved to {output_file}")
+        
     print("=" * 60)
