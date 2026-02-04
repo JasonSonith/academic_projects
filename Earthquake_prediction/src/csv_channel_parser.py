@@ -32,10 +32,11 @@ for file in input_base.rglob('*.csv'):
         remaining = [c for c in wide.columns if c not in ordered_cols]
         wide = wide[ordered_cols + remaining]
         
-        # earthquake_map = group.groupby('timestamp')['is_earthquake'].first()
-        # wide['is_earthquake'] = wide['timestamp'].map(earthquake_map)
-        # output_base.mkdir(parents= True, exist_ok= True)
+        if 'is_earthquake' in df.columns:
+            earthquake_map = group.groupby('timestamp')['is_earthquake'].first()
+            wide['is_earthquake'] = wide['timestamp'].map(earthquake_map)
         
+        output_base.mkdir(parents= True, exist_ok= True)
         net_str = str(network).strip() if pd.notna(network) else ''
         sta_str = str(station).strip() if pd.notna(station) else ''
         output_file = output_base / f"{net_str}.{sta_str}_{file.stem}.csv"
