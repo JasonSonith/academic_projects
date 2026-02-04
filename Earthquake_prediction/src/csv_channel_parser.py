@@ -4,12 +4,14 @@ from pathlib import Path
 
 
 parser = argparse.ArgumentParser(description = "Parse csv files for channels and their amplitude")
-parser.add_argument('--path', type = str, default = 'csv/stead_files', help = "csv files to parse")
+parser.add_argument('--path', type = str, default = 'csv/master_files', help = "csv files to parse")
 parser.add_argument('--output', type = str, default = 'csv/channels', help = 'output directory')
 args = parser.parse_args()
 
 input_base = Path(args.path)
 output_base = Path(args.output)
+
+channels = ['HHN', 'HHZ', 'HHE']
 
 for file in input_base.rglob('*.csv'):
     print(f"Parsing {file}...")
@@ -23,6 +25,7 @@ for file in input_base.rglob('*.csv'):
     )
     
     df['station_channel'] = df['station_channel'].str.lstrip('.')
+    
     result = df[['timestamp', 'station_channel', 'amplitude']]
     
     parent_folder = file.parent.parent.name
