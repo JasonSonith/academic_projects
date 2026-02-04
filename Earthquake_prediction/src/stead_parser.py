@@ -160,7 +160,7 @@ def export_to_csv_batched(output_path, category, batch_size=100, max_traces=1000
         resume: Whether to resume from progress file
     """
     print(f"Loading STEAD dataset...")
-    stead = sbd.STEAD()
+    stead = sbd.STEAD(force = True)
     df_meta = stead.metadata
 
     # Get indices for this category
