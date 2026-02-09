@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 parser = argparse.ArgumentParser(description = "Parse csv files for channels and their amplitude")
-parser.add_argument('--path', type = str, default = 'csv/master_files', help = "csv files to parse")
+parser.add_argument('--path', type = str, default = 'csv/channels', help = "csv files to parse")
 parser.add_argument('--output', type = str, default = 'csv/channels', help = 'output directory')
 args = parser.parse_args()
 
@@ -13,7 +13,7 @@ output_base = Path(args.output)
 
 channels = ['HHN', 'HHZ', 'HHE']
 
-for file in input_base.rglob('*.csv'):
+def parse_files(file):
     print(f"Parsing {file}...")
     
     df = pd.read_csv(file)
@@ -44,3 +44,34 @@ for file in input_base.rglob('*.csv'):
         print(f"Saved to {output_file}")
         
     print("=" * 60)
+    return file
+
+def parse_by_channel(file):
+    channels = ['HHN', 'HHZ', 'HHE']
+    df = pd.read_csv(file)
+    
+    for ch in channels:
+        if ch in df.columns:
+            print(f"Parsing {ch} from {file}...")
+            
+            if 'is_earthquake' in df.columns:
+                new_df = df[['timestamp', ch, "is_earthquake"]].copy()
+            else:
+                new_df = df[['timestamp', ch]].copy()
+            
+            output_dir = input_base / ch
+            output_dir.mkdir(parents=True, exist_ok=True)
+            output_channel_file = output_dir / f"{file.stem}_{ch}.csv"
+            new_df.to_csv(output_channel_file, index = False, header = False)
+            
+            print(f"Saved {output_channel_file} to {output_dir}")
+        else:
+            print(f"{ch} not found in {file}")
+
+def main():
+    for file in input_base.rglob('*.csv'):
+        #parsed_file = parse_files(file)
+        parse_by_channel(file)
+
+if __name__ == '__main__':
+    main()
