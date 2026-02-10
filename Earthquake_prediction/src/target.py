@@ -42,10 +42,9 @@ def parse_by_channel():
             else:
                 print(f"{ch} not found in {file}")
 
-for file in path.rglob('*.csv'):
-    #output_file = get_target(file)
-    #print(f"Finished parsing {file} to {output_file}!")
-    pass
+for file in path.glob('*.csv'):
+    output_file = get_target(file)
+    print(f"Finished parsing {file} to {output_file}!")
 
 parse_by_channel()
 print('=' * 60)

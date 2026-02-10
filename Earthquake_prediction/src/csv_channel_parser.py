@@ -4,8 +4,8 @@ from pathlib import Path
 
 
 parser = argparse.ArgumentParser(description = "Parse csv files for channels and their amplitude")
-parser.add_argument('--path', type = str, default = 'csv/channels', help = "csv files to parse")
-parser.add_argument('--output', type = str, default = 'csv/target_NLPSA', help = 'output directory')
+parser.add_argument('--path', type = str, default = 'csv/channels/', help = "csv files to parse")
+parser.add_argument('--output', type = str, default = 'csv/channels/', help = 'output directory')
 args = parser.parse_args()
 
 input_base = Path(args.path)
@@ -63,7 +63,7 @@ def parse_by_channel(file):
             else:
                 new_df = df[['timestamp', ch]].copy()
             
-            output_dir = input_base / ch
+            output_dir = output_base / ch
             output_dir.mkdir(parents=True, exist_ok=True)
             output_channel_file = output_dir / f"{file.stem}_{ch}.csv"
             new_df.to_csv(output_channel_file, index = False)
@@ -73,7 +73,7 @@ def parse_by_channel(file):
             print(f"{ch} not found in {file}")
 
 def main():
-    for file in input_base.rglob('*.csv'):
+    for file in input_base.glob('*.csv'):
         #parsed_file = parse_files(file)
         parse_by_channel(file)
 
