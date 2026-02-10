@@ -1,8 +1,8 @@
 import pandas as pd
 from pathlib import Path
 
-path = Path('csv/channels/')
-output = Path('csv/target_per_day/')
+path = Path('csv/channels')
+output = Path('csv/target_NLPSA')
 output.mkdir(exist_ok = True, parents = True)
 
 def get_target(file):
@@ -16,24 +16,36 @@ def get_target(file):
     
     return output_file
 
-def parse_by_channel(file):
-    channels = ['HHN', 'HHZ', 'HHE']
-    df = pd.read_csv(file)
+def parse_by_channel():
+    channels = {'HHN', 'HHZ', 'HHE'}
     
     for ch in channels:
-        if ch in df.columns:
-            print(f"Parsing {ch} from {file}...")
-            new_df = df[[ch, "is_earthquake"]].copy()
-            output_dir = output / ch
-            output_dir.mkdir(parents=True, exist_ok=True)
-            output_channel_file = output_dir / f"{file.stem}_{ch}.csv"
-            new_df.to_csv(output_channel_file, index = False, header = False)
-            print(f"Saved {output_channel_file} to {output_dir}")
-        else:
-            print(f"{ch} not found in {file}")
+        channel_dir = path / ch
+        
+        for file in channel_dir.glob('*csv'):
+            df = pd.read_csv(file)
+            if ch in df.columns:
+                print(f"Parsing {ch} from {file}...")
+                
+                if 'is_earthquake' in df.columns:
+                    new_df = df[[ch, "is_earthquake"]].copy()
+                
+                else:
+                    new_df = df[[ch]].copy()
+                
+                output_dir = output / ch
+                output_dir.mkdir(parents=True, exist_ok=True)
+                output_channel_file = output_dir / f"{file.stem}_target_NLPSA.csv"
+                
+                new_df.to_csv(output_channel_file, index = False, header = False)
+                print(f"Saved {output_channel_file} to {output_dir}")
+            else:
+                print(f"{ch} not found in {file}")
 
 for file in path.rglob('*.csv'):
-    output_file = get_target(file)
-    print(f"Finished parsing {file} to {output_file}!")
-    parse_by_channel(output_file)
-    print('=' * 60)
+    #output_file = get_target(file)
+    #print(f"Finished parsing {file} to {output_file}!")
+    pass
+
+parse_by_channel()
+print('=' * 60)

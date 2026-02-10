@@ -5,7 +5,7 @@ from pathlib import Path
 
 parser = argparse.ArgumentParser(description = "Parse csv files for channels and their amplitude")
 parser.add_argument('--path', type = str, default = 'csv/channels', help = "csv files to parse")
-parser.add_argument('--output', type = str, default = 'csv/channels', help = 'output directory')
+parser.add_argument('--output', type = str, default = 'csv/target_NLPSA', help = 'output directory')
 args = parser.parse_args()
 
 input_base = Path(args.path)
@@ -47,7 +47,11 @@ def parse_files(file):
     return file
 
 def parse_by_channel(file):
-    channels = ['HHN', 'HHZ', 'HHE']
+    channels = {'HHN', 'HHZ', 'HHE'}
+    
+    if file.parent.name in channels:
+        return
+    
     df = pd.read_csv(file)
     
     for ch in channels:
@@ -62,7 +66,7 @@ def parse_by_channel(file):
             output_dir = input_base / ch
             output_dir.mkdir(parents=True, exist_ok=True)
             output_channel_file = output_dir / f"{file.stem}_{ch}.csv"
-            new_df.to_csv(output_channel_file, index = False, header = False)
+            new_df.to_csv(output_channel_file, index = False)
             
             print(f"Saved {output_channel_file} to {output_dir}")
         else:
