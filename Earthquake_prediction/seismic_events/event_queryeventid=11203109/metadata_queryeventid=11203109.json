@@ -1,0 +1,27 @@
+{
+  "event": {
+    "event_id": "query?eventid=11203109",
+    "origin_time": "2020-03-26T15:16:27.940000Z",
+    "latitude": 31.7168,
+    "longitude": -104.0419,
+    "depth_km": 9.51,
+    "magnitude": 5.0,
+    "magnitude_type": "Mww",
+    "distance_km": 422.8457442675635,
+    "distance_deg": 3.8027431379060603,
+    "azimuth": 147.20497301247397,
+    "back_azimuth": 328.5327988005731
+  },
+  "arrivals": {
+    "p_wave": 58.67484002475102,
+    "s_wave": 104.43553386147379,
+    "coda_end": 3266.713194029853
+  },
+  "station": {
+    "network": "IU",
+    "station": "ANMO",
+    "latitude": 34.9459,
+    "longitude": -106.4572,
+    "elevation": 1850.0
+  }
+}

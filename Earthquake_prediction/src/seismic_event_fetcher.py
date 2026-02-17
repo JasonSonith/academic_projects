@@ -40,12 +40,7 @@ warnings.filterwarnings('ignore', category=UserWarning)
 class SeismicEventFetcher:
     """Fetches and labels seismic event data with phase information."""
 
-    def __init__(self,
-                 station: str,
-                 network: str = "*",
-                 location: str = "*",
-                 channel: str = "HH*",
-                 data_center: str = "IRIS"):
+    def __init__(self, station: str, network: str = "*", location: str = "*", channel: str = "HH*", data_center: str = "IRIS"):
         """
         Initialize the fetcher.
 
@@ -99,19 +94,14 @@ class SeismicEventFetcher:
             self.station_elevation = station_info.elevation
 
             print(f"Station location: {self.station_lat:.4f}°N, {self.station_lon:.4f}°E, "
-                  f"Elevation: {self.station_elevation:.1f}m")
+f"Elevation: {self.station_elevation:.1f}m")
 
             return self.station_lat, self.station_lon, self.station_elevation
 
         except Exception as e:
             raise ValueError(f"Could not fetch station coordinates: {e}")
 
-    def search_earthquakes(self,
-                          start_date: str,
-                          end_date: str,
-                          min_magnitude: float,
-                          max_magnitude: float,
-                          max_distance_km: float) -> List[Dict]:
+    def search_earthquakes(self, start_date: str, end_date: str, min_magnitude: float, max_magnitude: float, max_distance_km: float) -> List[Dict]:
         """
         Search for earthquakes near the station.
 
@@ -547,42 +537,28 @@ def main():
     )
 
     # Station parameters
-    parser.add_argument('--station', type=str, required=True,
-                       help='Station code (e.g., GUAP6)')
-    parser.add_argument('--network', type=str, default='*',
-                       help='Network code (e.g., NP)')
-    parser.add_argument('--location', type=str, default='*',
-                       help='Location code')
-    parser.add_argument('--channel', type=str, default='HH*',
-                       help='Channel code (e.g., HH* for all broadband channels)')
+    parser.add_argument('--station', type=str, required=True, help='Station code (e.g., GUAP6)')
+    parser.add_argument('--network', type=str, default='*', help='Network code (e.g., NP)')
+    parser.add_argument('--location', type=str, default='*', help='Location code')
+    parser.add_argument('--channel', type=str, default='HH*', help='Channel code (e.g., HH* for all broadband channels)')
 
     # Search parameters
-    parser.add_argument('--start-date', type=str, required=True,
-                       help='Start date (YYYY-MM-DD)')
-    parser.add_argument('--end-date', type=str, required=True,
-                       help='End date (YYYY-MM-DD)')
-    parser.add_argument('--min-magnitude', type=float, default=4.0,
-                       help='Minimum earthquake magnitude')
-    parser.add_argument('--max-magnitude', type=float, default=7.0,
-                       help='Maximum earthquake magnitude')
-    parser.add_argument('--max-distance', type=float, default=500,
-                       help='Maximum distance from station (km)')
+    parser.add_argument('--start-date', type=str, required=True, help='Start date (YYYY-MM-DD)')
+    parser.add_argument('--end-date', type=str, required=True, help='End date (YYYY-MM-DD)')
+    parser.add_argument('--min-magnitude', type=float, default=4.0, help='Minimum earthquake magnitude')
+    parser.add_argument('--max-magnitude', type=float, default=7.0, help='Maximum earthquake magnitude')
+    parser.add_argument('--max-distance', type=float, default=500, help='Maximum distance from station (km)')
 
     # Data window parameters
-    parser.add_argument('--pre-event-minutes', type=float, default=60,
-                       help='Minutes of data before P-wave arrival')
-    parser.add_argument('--post-event-minutes', type=float, default=10,
-                       help='Minutes of data after coda end')
+    parser.add_argument('--pre-event-minutes', type=float, default=60, help='Minutes of data before P-wave arrival')
+    parser.add_argument('--post-event-minutes', type=float, default=10, help='Minutes of data after coda end')
 
     # Output parameters
-    parser.add_argument('--output-dir', type=str, default='seismic_events',
-                       help='Output directory for CSV files')
-    parser.add_argument('--max-events', type=int, default=None,
-                       help='Maximum number of events to process (None for all)')
+    parser.add_argument('--output-dir', type=str, default='csv/raw_files/', help='Output directory for CSV files')
+    parser.add_argument('--max-events', type=int, default=None, help='Maximum number of events to process (None for all)')
 
     # Data center
-    parser.add_argument('--data-center', type=str, default='IRIS',
-                       help='FDSN data center (IRIS, USGS, etc.)')
+    parser.add_argument('--data-center', type=str, default='IRIS', help='FDSN data center (IRIS, USGS, etc.)')
 
     args = parser.parse_args()
 
