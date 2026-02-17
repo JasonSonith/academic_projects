@@ -5,7 +5,10 @@ import shutil
 
 class Preprocess:
 
-    CHANNELS = ['HHN', 'HHZ', 'HHE']
+    CHANNELS = ['HHN', 'HHZ', 'HHE', 'HH1', 'HH2']
+
+    def _write_csv(self, df, path, header=True):
+        df.to_csv(path, index=False, header=header)
 
     # ── Stage 1: Parse and split by channel (csv_channel_parser) ─────
 
@@ -13,7 +16,7 @@ class Preprocess:
         input_base = Path(input_path)
         output_base = Path(output_path)
 
-        for file in input_base.glob('*.csv'):
+        for file in input_base.rglob('*.csv'):
             self.parse_files(file, output_base)
             self.split_by_channel(file, output_base)
 
@@ -21,7 +24,6 @@ class Preprocess:
         print(f"Parsing {file}...")
 
         df = pd.read_csv(file)
-        parent_folder = file.parent.parent.name
 
         for (network, station), group in df.groupby(['network', 'station']):
 
@@ -36,15 +38,21 @@ class Preprocess:
             remaining = [c for c in wide.columns if c not in ordered_cols]
             wide = wide[ordered_cols + remaining]
 
+            label_col = None
             if 'is_earthquake' in df.columns:
-                earthquake_map = group.groupby('timestamp')['is_earthquake'].first()
+                label_col = 'is_earthquake'
+            elif 'is_event' in df.columns:
+                label_col = 'is_event'
+
+            if label_col:
+                earthquake_map = group.groupby('timestamp')[label_col].first()
                 wide['is_earthquake'] = wide['timestamp'].map(earthquake_map)
 
             output_base.mkdir(parents=True, exist_ok=True)
             net_str = str(network).strip() if pd.notna(network) else ''
             sta_str = str(station).strip() if pd.notna(station) else ''
             output_file = output_base / f"{net_str}.{sta_str}_{file.stem}.csv"
-            wide.to_csv(output_file, index=False)
+            self._write_csv(wide, output_file)
             print(f"Saved to {output_file}")
 
         print("=" * 60)
@@ -69,11 +77,40 @@ class Preprocess:
                 output_dir = output_base / ch
                 output_dir.mkdir(parents=True, exist_ok=True)
                 output_channel_file = output_dir / f"{file.stem}_{ch}.csv"
-                new_df.to_csv(output_channel_file, index=False)
+                self._write_csv(new_df, output_channel_file)
 
                 print(f"Saved {output_channel_file} to {output_dir}")
             else:
                 print(f"{ch} not found in {file}")
+
+    def reorganize_by_channel(self, directory):
+        """Move flat CSVs into channel subdirectories based on channel in filename."""
+        import re
+        import subprocess
+        import time
+        base = Path(directory).resolve()
+        pattern = re.compile(r'\.(' + '|'.join(self.CHANNELS) + r')[_.]')
+
+        for file in list(base.glob('*.csv')):
+            match = pattern.search(file.name)
+            if match:
+                ch = match.group(1)
+                dest_dir = base / ch
+                dest_dir.mkdir(parents=True, exist_ok=True)
+                win_src = subprocess.check_output(['wslpath', '-w', str(file)]).decode().strip()
+                win_dst = subprocess.check_output(['wslpath', '-w', str(dest_dir / file.name)]).decode().strip()
+                # Retry up to 5 times; Windows Defender may briefly lock files
+                for attempt in range(5):
+                    result = subprocess.run(
+                        ['powershell.exe', '-Command', f'Move-Item -Path "{win_src}" -Destination "{win_dst}" -Force'],
+                        capture_output=True, text=True
+                    )
+                    if result.returncode == 0:
+                        break
+                    time.sleep(2)
+                else:
+                    raise RuntimeError(f"Failed to move {file.name} after 5 attempts: {result.stderr}")
+                print(f"Moved {file.name} → {ch}/")
 
     # ── Stage 2: Extract targets / drop timestamps (target) ─────────
 
@@ -94,7 +131,7 @@ class Preprocess:
         df = df.dropna(axis=1, how='all')
 
         output_file = output_base / f"{file.stem}_target_NLPSA.csv"
-        df.to_csv(output_file, index=False, header=False)
+        self._write_csv(df, output_file, header=False)
 
         print(f"Finished parsing {file} to {output_file}!")
         return output_file
@@ -117,7 +154,7 @@ class Preprocess:
                     output_dir.mkdir(parents=True, exist_ok=True)
                     output_channel_file = output_dir / f"{file.stem}_target_NLPSA.csv"
 
-                    new_df.to_csv(output_channel_file, index=False, header=False)
+                    self._write_csv(new_df, output_channel_file, header=False)
                     print(f"Saved {output_channel_file} to {output_dir}")
                 else:
                     print(f"{ch} not found in {file}")
@@ -131,16 +168,16 @@ class Preprocess:
         output_base.mkdir(exist_ok=True, parents=True)
 
         for file in input_base.glob('*.csv'):
-            self._normalize_file(file, output_base)
+            self.normalize_file(file, output_base)
 
         self.normalize_by_channel(input_base, output_base)
 
     def normalize_file(self, file, output_base):
         print(f"Normalizing {file}...")
         df = pd.read_csv(file, header=None)
-        df = self._normalize_columns(df)
-        df = self._bool_conversion(df)
-        df.to_csv(output_base / f"{file.stem}_normalized.csv", index=False, header=False)
+        df = self.normalize_columns(df)
+        df = self.bool_conversion(df)
+        self._write_csv(df, output_base / f"{file.stem}_normalized.csv", header=False)
 
         print(f"Finished normalizing {file} to {output_base}!")
         print('=' * 60)
@@ -165,7 +202,7 @@ class Preprocess:
     def bool_conversion(self, df):
         label_col = df.columns[-1]
         labels = df[label_col]
-        df[label_col] = labels.map({'True': 1, 'False': 0, True: 1, False: 0})
+        df[label_col] = labels.map({'True': 1, 'False': 0, True: 1, False: 0, 0: 0, 1: 1})
         return df
 
     def normalize_by_channel(self, input_base, output_base):
@@ -177,7 +214,7 @@ class Preprocess:
                 print(f"Parsing {ch} from {file}...")
 
                 if len(df.columns) >= 2:
-                    new_df = self._bool_conversion(df)
+                    new_df = self.bool_conversion(df)
                 else:
                     new_df = df.copy()
 
@@ -187,15 +224,15 @@ class Preprocess:
                 output_dir.mkdir(parents=True, exist_ok=True)
                 output_channel_file = output_dir / f"{file.stem}_normalized.csv"
 
-                new_df.to_csv(output_channel_file, index=False, header=False)
+                self._write_csv(new_df, output_channel_file, header=False)
                 print(f"Saved {output_channel_file.name} to {output_dir}")
             print('=' * 60)
 
 def main():
     p = Preprocess()
-    p.parse_channels('csv/channels/', 'csv/channels/')
-    p.extract_targets('csv/channels/', 'csv/target_NLPSA/')
-    p.normalize('csv/target_NLPSA/', 'csv/normalized_NLPSA/')
-    
-if __name__ == 'main':
+    p.reorganize_by_channel('csv/channels/raw_events/')
+    p.reorganize_by_channel('csv/target_per_day/raw_events/')
+    p.reorganize_by_channel('csv/normalized_NLPSA/raw_events/')
+
+if __name__ == '__main__':
     main()

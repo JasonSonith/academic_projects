@@ -155,7 +155,6 @@ f"Elevation: {self.station_elevation:.1f}m")
                 distance_deg = kilometers2degrees(distance_km)
 
                 event_info = {
-                    'event_id': str(event.resource_id).split('/')[-1],
                     'origin_time': origin.time,
                     'latitude': origin.latitude,
                     'longitude': origin.longitude,
@@ -359,7 +358,6 @@ f"Elevation: {self.station_elevation:.1f}m")
             'location': trace.stats.location,
             'channel': trace.stats.channel,
             'sampling_rate': sampling_rate,
-            'event_id': event['event_id'],
             'event_magnitude': event['magnitude'],
             'event_distance_km': event['distance_km'],
             'origin_time': str(origin_time),
@@ -398,11 +396,15 @@ f"Elevation: {self.station_elevation:.1f}m")
         Returns:
             True if successful, False otherwise
         """
-        event_id = event['event_id']
-        print(f"\nProcessing event {event_id}:")
+        origin_time = event['origin_time']
+        time_str = origin_time.strftime('%Y-%m-%d_%H-%M-%S')
+        mag_str = f"M{event['magnitude']:.1f}"
+        event_label = f"{time_str}_{mag_str}"
+
+        print(f"\nProcessing event {event_label}:")
         print(f"  Magnitude: {event['magnitude']} {event['magnitude_type']}")
         print(f"  Distance: {event['distance_km']:.1f} km")
-        print(f"  Origin: {event['origin_time']}")
+        print(f"  Origin: {origin_time}")
 
         # Estimate phase arrivals
         arrivals = self.estimate_phase_arrivals(event)
@@ -416,7 +418,7 @@ f"Elevation: {self.station_elevation:.1f}m")
             return False
 
         # Create event directory
-        event_dir = output_dir / f"event_{event_id}"
+        event_dir = output_dir / event_label
         event_dir.mkdir(parents=True, exist_ok=True)
 
         # Process each channel
@@ -427,7 +429,7 @@ f"Elevation: {self.station_elevation:.1f}m")
             df = self.label_samples(trace, event, arrivals)
 
             # Save to CSV
-            csv_filename = f"{channel_id}_{event_id}.csv"
+            csv_filename = f"{channel_id}_{time_str}.csv"
             csv_path = event_dir / csv_filename
             df.to_csv(csv_path, index=False)
             print(f"    Saved to {csv_path}")
@@ -445,11 +447,12 @@ f"Elevation: {self.station_elevation:.1f}m")
             }
         }
 
-        metadata_path = event_dir / f"metadata_{event_id}.json"
+        metadata_path = event_dir / f"metadata_{time_str}.json"
         with open(metadata_path, 'w') as f:
             # Convert UTCDateTime to string for JSON serialization
             metadata_json = metadata.copy()
-            metadata_json['event']['origin_time'] = str(metadata['event']['origin_time'])
+            metadata_json['event'] = {k: (str(v) if k == 'origin_time' else v)
+                                      for k, v in metadata['event'].items()}
             json.dump(metadata_json, f, indent=2)
 
         print(f"  Saved metadata to {metadata_path}")
