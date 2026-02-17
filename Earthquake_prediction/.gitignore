@@ -5,3 +5,16 @@ csv/channels/*.csv
 *.csv
 progress.json
 csv/
+
+# Python virtual environments
+venv/
+env/
+ENV/
+.venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
