@@ -230,9 +230,18 @@ class Preprocess:
 
 def main():
     p = Preprocess()
-    p.reorganize_by_channel('csv/channels/raw_events/')
-    p.reorganize_by_channel('csv/target_per_day/raw_events/')
-    p.reorganize_by_channel('csv/normalized_NLPSA/raw_events/')
+
+    # Stage 1: Parse channels — pivot into wide format
+    p.parse_channels('csv/fdsn_files/unprocessed/', 'csv/channels/fdsn/')
+
+    # Move flat files into channel subdirectories (HH1/, HH2/, HHZ/)
+    p.reorganize_by_channel('csv/channels/fdsn/')
+
+    # Stage 2: Drop timestamps, extract targets
+    p.extract_targets('csv/channels/fdsn/', 'csv/target_NLPSA/fdsn_target_nlpsa/')
+
+    # Stage 3: Min-max normalize to [-1,1], binary labels
+    p.normalize('csv/target_NLPSA/fdsn_target_nlpsa/', 'csv/normalized_NLPSA/fdsn_normalized_NLPSA/')
 
 if __name__ == '__main__':
     main()

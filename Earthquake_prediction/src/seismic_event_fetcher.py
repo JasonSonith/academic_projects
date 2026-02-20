@@ -299,6 +299,55 @@ f"Elevation: {self.station_elevation:.1f}m")
             print(f"  Error downloading data: {e}")
             return None
 
+    def download_noise_data(self,
+                            start_date: str,
+                            duration_minutes: float = 60) -> Optional[Dict]:
+        """
+        Download waveform data for a time window (no event context needed).
+
+        Args:
+            start_date: Start date/time string (YYYY-MM-DD or UTCDateTime-compatible)
+            duration_minutes: Duration of the noise window in minutes
+
+        Returns:
+            Dictionary of traces by channel or None if download fails
+        """
+        starttime = UTCDateTime(start_date)
+        endtime = starttime + (duration_minutes * 60)
+
+        print(f"  Downloading {duration_minutes:.1f} minutes of noise data...")
+        print(f"    Start: {starttime}")
+        print(f"    End: {endtime}")
+
+        try:
+            stream = self.client.get_waveforms(
+                network=self.network,
+                station=self.station,
+                location=self.location,
+                channel=self.channel,
+                starttime=starttime,
+                endtime=endtime
+            )
+
+            if len(stream) == 0:
+                print("  No data available for this time window")
+                return None
+
+            stream.merge(fill_value='interpolate')
+
+            channel_data = {}
+            for trace in stream:
+                channel_id = f"{trace.stats.network}.{trace.stats.station}.{trace.stats.location}.{trace.stats.channel}"
+                channel_data[channel_id] = trace
+
+            print(f"  Downloaded {len(channel_data)} channel(s): {list(channel_data.keys())}")
+
+            return channel_data
+
+        except Exception as e:
+            print(f"  Error downloading noise data: {e}")
+            return None
+
     def label_samples(self,
                      trace,
                      event: Dict,
@@ -379,6 +428,44 @@ f"Elevation: {self.station_elevation:.1f}m")
 
         return df
 
+    def label_noise_samples(self, trace) -> pd.DataFrame:
+        """
+        Label all samples as noise (no event context).
+
+        Args:
+            trace: ObsPy trace object
+
+        Returns:
+            DataFrame with all samples labeled as noise
+        """
+        sampling_rate = trace.stats.sampling_rate
+        starttime = trace.stats.starttime
+        data = trace.data
+        n_samples = len(data)
+
+        timestamps = [starttime + (i / sampling_rate) for i in range(n_samples)]
+
+        df = pd.DataFrame({
+            'timestamp': timestamps,
+            'amplitude': data,
+            'is_event': 0,
+            'phase': 'noise',
+            'network': trace.stats.network,
+            'station': trace.stats.station,
+            'location': trace.stats.location,
+            'channel': trace.stats.channel,
+            'sampling_rate': sampling_rate,
+            'event_magnitude': 0.0,
+            'event_distance_km': 0.0,
+            'origin_time': '',
+            'p_arrival_time': '',
+            's_arrival_time': ''
+        })
+
+        print(f"    Labeled {n_samples} samples as noise")
+
+        return df
+
     def process_event(self,
                      event: Dict,
                      output_dir: Path,
@@ -401,6 +488,12 @@ f"Elevation: {self.station_elevation:.1f}m")
         mag_str = f"M{event['magnitude']:.1f}"
         event_label = f"{time_str}_{mag_str}"
 
+        # Skip if already downloaded
+        event_dir = output_dir / f"{event_label}_event"
+        if event_dir.exists() and any(event_dir.glob("*.csv")):
+            print(f"\n  Already downloaded, skipping: {event_dir}")
+            return True
+
         print(f"\nProcessing event {event_label}:")
         print(f"  Magnitude: {event['magnitude']} {event['magnitude_type']}")
         print(f"  Distance: {event['distance_km']:.1f} km")
@@ -418,7 +511,6 @@ f"Elevation: {self.station_elevation:.1f}m")
             return False
 
         # Create event directory
-        event_dir = output_dir / event_label
         event_dir.mkdir(parents=True, exist_ok=True)
 
         # Process each channel
@@ -429,7 +521,7 @@ f"Elevation: {self.station_elevation:.1f}m")
             df = self.label_samples(trace, event, arrivals)
 
             # Save to CSV
-            csv_filename = f"{channel_id}_{time_str}.csv"
+            csv_filename = f"{channel_id}_{time_str}_event.csv"
             csv_path = event_dir / csv_filename
             df.to_csv(csv_path, index=False)
             print(f"    Saved to {csv_path}")
@@ -447,13 +539,83 @@ f"Elevation: {self.station_elevation:.1f}m")
             }
         }
 
-        metadata_path = event_dir / f"metadata_{time_str}.json"
+        metadata_path = event_dir / f"metadata_{time_str}_event.json"
         with open(metadata_path, 'w') as f:
             # Convert UTCDateTime to string for JSON serialization
             metadata_json = metadata.copy()
             metadata_json['event'] = {k: (str(v) if k == 'origin_time' else v)
                                       for k, v in metadata['event'].items()}
             json.dump(metadata_json, f, indent=2)
+
+        print(f"  Saved metadata to {metadata_path}")
+
+        return True
+
+    def process_non_event(self,
+                          start_date: str,
+                          output_dir: Path,
+                          duration_minutes: float = 60) -> bool:
+        """
+        Process a non-event noise window.
+
+        Args:
+            start_date: Start date/time string
+            output_dir: Output directory for CSV files
+            duration_minutes: Duration of noise window in minutes
+
+        Returns:
+            True if successful, False otherwise
+        """
+        starttime = UTCDateTime(start_date)
+        time_str = starttime.strftime('%Y-%m-%d_%H-%M-%S')
+
+        # Skip if already downloaded
+        non_event_dir = output_dir / f"{time_str}_non_event"
+        if non_event_dir.exists() and any(non_event_dir.glob("*.csv")):
+            print(f"\n  Already downloaded, skipping: {non_event_dir}")
+            return True
+
+        print(f"\nProcessing non-event noise window:")
+        print(f"  Start: {starttime}")
+        print(f"  Duration: {duration_minutes:.1f} minutes")
+
+        # Download noise data
+        channel_data = self.download_noise_data(start_date, duration_minutes)
+
+        if channel_data is None:
+            return False
+
+        # Create non-event directory
+        non_event_dir.mkdir(parents=True, exist_ok=True)
+
+        # Process each channel
+        for channel_id, trace in channel_data.items():
+            print(f"  Processing channel {channel_id}...")
+
+            df = self.label_noise_samples(trace)
+
+            csv_filename = f"{channel_id}_{time_str}_non_event.csv"
+            csv_path = non_event_dir / csv_filename
+            df.to_csv(csv_path, index=False)
+            print(f"    Saved to {csv_path}")
+
+        # Save metadata
+        metadata = {
+            'type': 'non_event',
+            'start_time': str(starttime),
+            'duration_minutes': duration_minutes,
+            'station': {
+                'network': self.network,
+                'station': self.station,
+                'latitude': self.station_lat,
+                'longitude': self.station_lon,
+                'elevation': self.station_elevation
+            }
+        }
+
+        metadata_path = non_event_dir / f"metadata_{time_str}_non_event.json"
+        with open(metadata_path, 'w') as f:
+            json.dump(metadata, f, indent=2)
 
         print(f"  Saved metadata to {metadata_path}")
 
@@ -496,7 +658,13 @@ f"Elevation: {self.station_elevation:.1f}m")
         )
 
         if not events:
-            print("\nNo events found. Exiting.")
+            print("\nNo earthquakes found. Downloading noise data instead...")
+            output_path = Path(output_dir)
+            output_path.mkdir(parents=True, exist_ok=True)
+            if self.process_non_event(start_date, output_path, pre_event_minutes):
+                print(f"\nNoise data saved to {output_path.absolute()}")
+            else:
+                print("\nFailed to download noise data.")
             return
 
         # Limit number of events if specified
