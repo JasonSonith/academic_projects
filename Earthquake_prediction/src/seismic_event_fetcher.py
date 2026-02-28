@@ -725,7 +725,7 @@ def main():
     parser.add_argument('--post-event-minutes', type=float, default=10, help='Minutes of data after coda end')
 
     # Output parameters
-    parser.add_argument('--output-dir', type=str, default='csv/raw_files/', help='Output directory for CSV files')
+    parser.add_argument('--output-dir', type=str, default='csv/raw_files/unprocessed', help='Output directory for CSV files')
     parser.add_argument('--max-events', type=int, default=None, help='Maximum number of events to process (None for all)')
 
     # Data center
