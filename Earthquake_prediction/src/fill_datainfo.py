@@ -1,6 +1,6 @@
 """
-Populate the STEAD sheet in csv/datainfo.xlsx with per-file metadata.
-Reads each STEAD CSV in chunks to avoid OOM on large files.
+Populate the STEAD and FDSN sheets in csv/datainfo.xlsx with per-file metadata.
+Reads each CSV in chunks to avoid OOM on large files.
 """
 
 import glob
@@ -15,13 +15,17 @@ XLSX_PATH = "csv/datainfo.xlsx"
 SHEET_NAME = "STEAD"
 CHUNKSIZE = 100_000
 
+FDSN_DIR = "csv/fdsn_files/processed"
+FDSN_SHEET = "FDSN"
+FDSN_HEADER_ROW = 1
+
 HEADERS = ["File", "Network", "Station", "Min Val", "Max Val",
            "# of records", "Event Start Time", "Event End time"]
 
 
 def process_file(filepath: str) -> dict:
     filename = os.path.basename(filepath)
-    is_event = "_event" in filename
+    is_event = "_event" in filename and "_non_event" not in filename
 
     min_amp = math.inf
     max_amp = -math.inf
@@ -76,6 +80,33 @@ def find_header_columns(ws, header_row: int) -> dict[str, int]:
     return col_map
 
 
+def process_fdsn(wb):
+    csv_files = sorted(glob.glob(os.path.join(FDSN_DIR, "*", "*.csv")))
+    print(f"\nFound {len(csv_files)} FDSN CSV files to process.\n")
+
+    rows = []
+    for filepath in csv_files:
+        filename = os.path.basename(filepath)
+        print(f"Processing {filename} ...", flush=True)
+        row = process_file(filepath)
+        rows.append(row)
+        print(f"  records={row['# of records']:,}  amp=[{row['Min Val']}, {row['Max Val']}]"
+              f"  net={row['Network']!r}  p_wave={row['Event Start Time'] or '—'}")
+
+    ws = wb[FDSN_SHEET]
+    col_map = find_header_columns(ws, header_row=FDSN_HEADER_ROW)
+    missing = [h for h in HEADERS if h not in col_map]
+    if missing:
+        raise ValueError(f"Headers not found in row {FDSN_HEADER_ROW}: {missing}")
+
+    for i, row in enumerate(rows):
+        excel_row = FDSN_HEADER_ROW + 1 + i
+        for header, col in col_map.items():
+            ws.cell(row=excel_row, column=col, value=row[header])
+
+    print(f"\nWrote {len(rows)} rows to '{FDSN_SHEET}' sheet in {XLSX_PATH}")
+
+
 def main():
     csv_files = sorted(glob.glob(os.path.join(STEAD_DIR, "*.csv")))
     print(f"Found {len(csv_files)} CSV files to process.\n")
@@ -102,8 +133,12 @@ def main():
         for header, col in col_map.items():
             ws.cell(row=excel_row, column=col, value=row[header])
 
-    wb.save(XLSX_PATH)
     print(f"\nWrote {len(rows)} rows to '{SHEET_NAME}' sheet in {XLSX_PATH}")
+
+    process_fdsn(wb)
+
+    wb.save(XLSX_PATH)
+    print(f"\nSaved {XLSX_PATH}")
 
 
 if __name__ == "__main__":
