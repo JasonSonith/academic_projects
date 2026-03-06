@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 from pathlib import Path
 import shutil
 
@@ -6,6 +7,19 @@ import shutil
 class Preprocess:
 
     CHANNELS = ['HHN', 'HHZ', 'HHE', 'HH1', 'HH2']
+
+    def _add_power_val(self, df):
+        channel_cols = [c for c in self.CHANNELS if c in df.columns]
+        if not channel_cols:
+            return df
+        power = np.sqrt((df[channel_cols] ** 2).sum(axis=1))
+        label_col = next((c for c in ('is_event', 'is_earthquake') if c in df.columns), None)
+        if label_col:
+            idx = df.columns.get_loc(label_col)
+            df.insert(idx, 'power_val', power)
+        else:
+            df['power_val'] = power
+        return df
 
     def _write_csv(self, df, path, header=True):
         df.to_csv(path, index=False, header=header)
@@ -47,6 +61,8 @@ class Preprocess:
             if label_col:
                 earthquake_map = group.groupby('timestamp')[label_col].first()
                 wide['is_earthquake'] = wide['timestamp'].map(earthquake_map)
+
+            wide = self._add_power_val(wide)
 
             output_base.mkdir(parents=True, exist_ok=True)
             net_str = str(network).strip() if pd.notna(network) else ''
@@ -111,6 +127,70 @@ class Preprocess:
                 else:
                     raise RuntimeError(f"Failed to move {file.name} after 5 attempts: {result.stderr}")
                 print(f"Moved {file.name} → {ch}/")
+
+    def merge_channel_files(self, event_dir, output_path):
+        event_dir = Path(event_dir)
+        output_path = Path(output_path)
+        output_path.mkdir(parents=True, exist_ok=True)
+
+        files = list(event_dir.glob('*.csv'))
+        if not files:
+            print(f"No CSV files found in {event_dir}")
+            return
+
+        # Group files by (network, station)
+        groups = {}
+        for f in files:
+            df_head = pd.read_csv(f, nrows=1)
+            net = str(df_head['network'].iloc[0]).strip() if 'network' in df_head.columns else ''
+            sta = str(df_head['station'].iloc[0]).strip() if 'station' in df_head.columns else ''
+            groups.setdefault((net, sta), []).append(f)
+
+        for (net, sta), chan_files in groups.items():
+            merged = None
+            is_event_series = None
+
+            for f in chan_files:
+                df = pd.read_csv(f)
+                ch_name = str(df['channel'].iloc[0]).strip() if 'channel' in df.columns else f.stem
+
+                label_col = 'is_event' if 'is_event' in df.columns else ('is_earthquake' if 'is_earthquake' in df.columns else None)
+
+                if label_col and is_event_series is None:
+                    is_event_series = df[['timestamp', label_col]].rename(columns={label_col: 'is_event'})
+
+                ch_df = df[['timestamp', 'amplitude']].rename(columns={'amplitude': ch_name})
+
+                if merged is None:
+                    merged = ch_df
+                else:
+                    merged = merged.merge(ch_df, on='timestamp', how='outer')
+
+            merged = merged.sort_values('timestamp').reset_index(drop=True)
+
+            if is_event_series is not None:
+                merged = merged.merge(is_event_series, on='timestamp', how='left')
+                merged['is_event'] = merged['is_event'].ffill().bfill()
+
+            ordered = ['timestamp'] + [c for c in ['HH1', 'HH2', 'HHZ', 'HHN', 'HHE'] if c in merged.columns]
+            remaining = [c for c in merged.columns if c not in ordered and c != 'is_event']
+            col_order = ordered + remaining + (['is_event'] if 'is_event' in merged.columns else [])
+            merged = merged[col_order]
+            merged = self._add_power_val(merged)
+
+            out_file = output_path / f"{net}.{sta}_{event_dir.name}.csv"
+            self._write_csv(merged, out_file)
+            print(f"Saved {out_file}")
+
+    def parse_fdsn_events(self, input_path, output_path):
+        input_path = Path(input_path)
+        output_path = Path(output_path)
+        output_path.mkdir(parents=True, exist_ok=True)
+
+        for subdir in sorted(input_path.iterdir()):
+            if subdir.is_dir():
+                print(f"Processing event folder: {subdir.name}")
+                self.merge_channel_files(subdir, output_path)
 
     # ── Stage 2: Extract targets / drop timestamps (target) ─────────
 
@@ -232,16 +312,17 @@ def main():
     p = Preprocess()
 
     # Stage 1: Parse channels — pivot into wide format
-    p.parse_channels('csv/fdsn_files/unprocessed/', 'csv/channels/fdsn/')
+    p.parse_channels('csv/master_files/mseed/', 'csv/channels/mseed/')
 
-    # Move flat files into channel subdirectories (HH1/, HH2/, HHZ/)
-    p.reorganize_by_channel('csv/channels/fdsn/')
+    # Stage 1b: Split wide-format files into per-channel subdirs
+    for f in Path('csv/channels/mseed/').glob('*.csv'):
+        p.split_by_channel(f, Path('csv/channels/mseed/'))
 
     # Stage 2: Drop timestamps, extract targets
-    p.extract_targets('csv/channels/fdsn/', 'csv/target_NLPSA/fdsn_target_nlpsa/')
+    p.extract_targets('csv/channels/mseed/', 'csv/target_NLPSA/mseed/')
 
     # Stage 3: Min-max normalize to [-1,1], binary labels
-    p.normalize('csv/target_NLPSA/fdsn_target_nlpsa/', 'csv/normalized_NLPSA/fdsn_normalized_NLPSA/')
+    p.normalize('csv/target_NLPSA/mseed/', 'csv/normalized_NLPSA/mseed/')
 
 if __name__ == '__main__':
     main()

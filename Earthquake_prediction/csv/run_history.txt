@@ -22,3 +22,4 @@ purpose=event_files target=33_event
 station=TATO network=IU start=2023-01-01 end=2023-12-31
 min-mag=5.5 max-mag=7.5 max-distance=500 pre-event-minutes=60
 purpose=event_files target=33_event
+
