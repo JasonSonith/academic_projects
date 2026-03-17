@@ -5,7 +5,15 @@
       "Bash(source venv/bin/activate)",
       "Bash(source:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(python src/preprocess.py)",
+      "Bash(wc:*)",
+      "Bash(python:*)",
+      "Bash(python3:*)",
+      "Read(//tmp/**)",
+      "Bash(unzip -q /mnt/c/Users/Jason/academic_projects/Earthquake_prediction/csv/datainfo.xlsx -d excel_extract)",
+      "Bash(grep \"\\\\.csv$\")",
+      "Bash(pip install:*)"
     ]
   }
 }
