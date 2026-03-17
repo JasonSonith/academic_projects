@@ -1,0 +1,28 @@
+=== Noise Run: 2026-02-28 ===
+station=TATO network=IU start=2019-01-01 end=2019-12-31
+min-mag=6.5 max-mag=9.0 max-distance=500 pre-event-minutes=60
+purpose=noise_files target=20_non_event
+
+=== Event Run: 2026-02-28 ===
+station=TATO network=IU start=2019-01-01 end=2019-12-31
+min-mag=4.0 max-mag=7.0 max-distance=500 pre-event-minutes=60
+purpose=event_files target=40_event
+
+=== Event Run: 2026-02-28 ===
+station=TATO network=IU start=2016-01-01 end=2018-12-31
+min-mag=5.5 max-mag=7.5 max-distance=500 pre-event-minutes=60
+purpose=event_files target=33_event
+
+=== Event Run: 2026-02-28 ===
+station=TATO network=IU start=2020-01-01 end=2021-12-31
+min-mag=5.5 max-mag=7.5 max-distance=500 pre-event-minutes=60
+purpose=event_files target=33_event
+
+=== Event Run: 2026-02-28 ===
+station=TATO network=IU start=2023-01-01 end=2023-12-31
+min-mag=5.5 max-mag=7.5 max-distance=500 pre-event-minutes=60
+purpose=event_files target=33_event
+<<<<<<< HEAD:Earthquake_prediction/csv/csv/run_history.txt
+=======
+
+>>>>>>> f28fc994072bc278c663b77191a1d9b33b92fe25:Earthquake_prediction/csv/run_history.txt
