@@ -1,8 +1,5 @@
-txt/*.txt
 *.zip
-*.json
-*.csv
-*.xlsx
+csv/
 
 # Python virtual environments
 venv/
