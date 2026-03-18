@@ -24,20 +24,31 @@ class Preprocess:
     def _write_csv(self, df, path, header=True):
         df.to_csv(path, index=False, header=header)
 
+    def _read_file(self, path, **kwargs):
+        path = Path(path)
+        if path.suffix.lower() == '.xlsx':
+            return pd.read_excel(path, **kwargs)
+        return pd.read_csv(path, **kwargs)
+
+    def _glob_inputs(self, directory, recursive=False):
+        base = Path(directory)
+        fn = base.rglob if recursive else base.glob
+        return [f for ext in ('*.csv', '*.xlsx') for f in fn(ext)]
+
     # ── Stage 1: Parse and split by channel (csv_channel_parser) ─────
 
     def parse_channels(self, input_path, output_path):
         input_base = Path(input_path)
         output_base = Path(output_path)
 
-        for file in input_base.rglob('*.csv'):
+        for file in self._glob_inputs(input_base, recursive=True):
             self.parse_files(file, output_base)
-            self.split_by_channel(file, output_base)
+            self.split_by_channel(output_base)
 
     def parse_files(self, file, output_base):
         print(f"Parsing {file}...")
 
-        df = pd.read_csv(file)
+        df = self._read_file(file)
 
         for (network, station), group in df.groupby(['network', 'station']):
 
@@ -73,31 +84,26 @@ class Preprocess:
 
         print("=" * 60)
 
-    def split_by_channel(self, file, output_base):
-        channels_set = set(self.CHANNELS)
-
-        if file.parent.name in channels_set:
-            return
-
-        df = pd.read_csv(file)
-
-        for ch in self.CHANNELS:
-            if ch in df.columns:
-                print(f"Parsing {ch} from {file}...")
-
-                if 'is_earthquake' in df.columns:
-                    new_df = df[['timestamp', ch, 'is_earthquake']].copy()
+    def split_by_channel(self, input_base):
+        input_base = Path(input_base)
+        for file in self._glob_inputs(input_base):
+            df = self._read_file(file)
+            for ch in self.CHANNELS:
+                if ch in df.columns:
+                    print(f"Parsing {ch} from {file}...")
+                    if 'is_earthquake' in df.columns:
+                        new_df = df[['timestamp', ch, 'is_earthquake']].copy()
+                    elif 'is_event' in df.columns:
+                        new_df = df[['timestamp', ch, 'is_event']].copy()
+                    else:
+                        new_df = df[['timestamp', ch]].copy()
+                    output_dir = input_base / ch
+                    output_dir.mkdir(parents=True, exist_ok=True)
+                    output_channel_file = output_dir / f"{file.stem}_{ch}.csv"
+                    self._write_csv(new_df, output_channel_file)
+                    print(f"Saved {output_channel_file} to {output_dir}")
                 else:
-                    new_df = df[['timestamp', ch]].copy()
-
-                output_dir = output_base / ch
-                output_dir.mkdir(parents=True, exist_ok=True)
-                output_channel_file = output_dir / f"{file.stem}_{ch}.csv"
-                self._write_csv(new_df, output_channel_file)
-
-                print(f"Saved {output_channel_file} to {output_dir}")
-            else:
-                print(f"{ch} not found in {file}")
+                    print(f"{ch} not found in {file}")
 
     def reorganize_by_channel(self, directory):
         """Move flat CSVs into channel subdirectories based on channel in filename."""
@@ -107,7 +113,7 @@ class Preprocess:
         base = Path(directory).resolve()
         pattern = re.compile(r'\.(' + '|'.join(self.CHANNELS) + r')[_.]')
 
-        for file in list(base.glob('*.csv')):
+        for file in list(self._glob_inputs(base)):
             match = pattern.search(file.name)
             if match:
                 ch = match.group(1)
@@ -133,15 +139,15 @@ class Preprocess:
         output_path = Path(output_path)
         output_path.mkdir(parents=True, exist_ok=True)
 
-        files = list(event_dir.glob('*.csv'))
+        files = list(self._glob_inputs(event_dir))
         if not files:
-            print(f"No CSV files found in {event_dir}")
+            print(f"No input files found in {event_dir}")
             return
 
         # Group files by (network, station)
         groups = {}
         for f in files:
-            df_head = pd.read_csv(f, nrows=1)
+            df_head = self._read_file(f, nrows=1)
             net = str(df_head['network'].iloc[0]).strip() if 'network' in df_head.columns else ''
             sta = str(df_head['station'].iloc[0]).strip() if 'station' in df_head.columns else ''
             groups.setdefault((net, sta), []).append(f)
@@ -151,8 +157,11 @@ class Preprocess:
             is_event_series = None
 
             for f in chan_files:
-                df = pd.read_csv(f)
+                df = self._read_file(f)
                 ch_name = str(df['channel'].iloc[0]).strip() if 'channel' in df.columns else f.stem
+
+                # Round to nearest 10 ms to align channels with slightly different start times
+                df['timestamp'] = pd.to_datetime(df['timestamp'], utc=True).dt.round('10ms')
 
                 label_col = 'is_event' if 'is_event' in df.columns else ('is_earthquake' if 'is_earthquake' in df.columns else None)
 
@@ -164,7 +173,7 @@ class Preprocess:
                 if merged is None:
                     merged = ch_df
                 else:
-                    merged = merged.merge(ch_df, on='timestamp', how='outer')
+                    merged = merged.merge(ch_df, on='timestamp', how='inner')
 
             merged = merged.sort_values('timestamp').reset_index(drop=True)
 
@@ -199,14 +208,14 @@ class Preprocess:
         output_base = Path(output_path)
         output_base.mkdir(exist_ok=True, parents=True)
 
-        for file in input_base.glob('*.csv'):
+        for file in self._glob_inputs(input_base):
             self.get_target(file, output_base)
 
         self.target_by_channel(input_base, output_base)
 
     def get_target(self, file, output_base):
         print(f"Parsing {file}...")
-        df = pd.read_csv(file)
+        df = self._read_file(file)
         df = df.drop(columns='timestamp')
         df = df.dropna(axis=1, how='all')
 
@@ -220,8 +229,8 @@ class Preprocess:
         for ch in self.CHANNELS:
             channel_dir = input_base / ch
 
-            for file in channel_dir.glob('*.csv'):
-                df = pd.read_csv(file)
+            for file in self._glob_inputs(channel_dir):
+                df = self._read_file(file)
                 if ch in df.columns:
                     print(f"Parsing {ch} from {file}...")
 
@@ -247,14 +256,14 @@ class Preprocess:
         shutil.rmtree(output_base, ignore_errors=True)
         output_base.mkdir(exist_ok=True, parents=True)
 
-        for file in input_base.glob('*.csv'):
+        for file in self._glob_inputs(input_base):
             self.normalize_file(file, output_base)
 
         self.normalize_by_channel(input_base, output_base)
 
     def normalize_file(self, file, output_base):
         print(f"Normalizing {file}...")
-        df = pd.read_csv(file, header=None)
+        df = self._read_file(file, header=None)
         df = self.normalize_columns(df)
         df = self.bool_conversion(df)
         self._write_csv(df, output_base / f"{file.stem}_normalized.csv", header=False)
@@ -289,8 +298,8 @@ class Preprocess:
         for ch in self.CHANNELS:
             channel_dir = input_base / ch
 
-            for file in channel_dir.glob('*.csv'):
-                df = pd.read_csv(file, header=None)
+            for file in self._glob_inputs(channel_dir):
+                df = self._read_file(file, header=None)
                 print(f"Parsing {ch} from {file}...")
 
                 if len(df.columns) >= 2:
@@ -312,17 +321,16 @@ def main():
     p = Preprocess()
 
     # Stage 1: Parse channels — pivot into wide format
-    p.parse_channels('csv/master_files/mseed/', 'csv/channels/mseed/')
-
-    # Stage 1b: Split wide-format files into per-channel subdirs
-    for f in Path('csv/channels/mseed/').glob('*.csv'):
-        p.split_by_channel(f, Path('csv/channels/mseed/'))
+    p.parse_fdsn_events('csv/master_files/fdsn_files/processed/', 'csv/channels/fdsn_rounded/')
+    p.split_by_channel('csv/channels/fdsn_rounded')
 
     # Stage 2: Drop timestamps, extract targets
-    p.extract_targets('csv/channels/mseed/', 'csv/target_NLPSA/mseed/')
+    p.extract_targets('csv/channels/fdsn_rounded/', 'csv/target_NLPSA/fdsn_rounded/')
 
     # Stage 3: Min-max normalize to [-1,1], binary labels
-    p.normalize('csv/target_NLPSA/mseed/', 'csv/normalized_NLPSA/mseed/')
+    p.normalize('csv/target_NLPSA/fdsn_rounded/', 'csv/normalized_NLPSA/fdsn_rounded/')
 
 if __name__ == '__main__':
     main()
+    
+    
