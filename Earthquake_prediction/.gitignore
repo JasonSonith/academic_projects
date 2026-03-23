@@ -1,5 +1,6 @@
 *.zip
 csv/
+csv_corrected/
 
 # Python virtual environments
 venv/

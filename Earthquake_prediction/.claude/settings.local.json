@@ -13,7 +13,9 @@
       "Read(//tmp/**)",
       "Bash(unzip -q /mnt/c/Users/Jason/academic_projects/Earthquake_prediction/csv/datainfo.xlsx -d excel_extract)",
       "Bash(grep \"\\\\.csv$\")",
-      "Bash(pip install:*)"
+      "Bash(pip install:*)",
+      "Bash(grep -r \"matplotlib\\\\|pyplot\\\\|plot\\\\|figure\\\\|subplot\\\\|scatter\\\\|hist\\\\|imshow\" /mnt/c/Users/sonit/academic_projects/Earthquake_prediction --include=*.py --exclude-dir=venv)",
+      "Bash(ls:*)"
     ]
   }
 }
