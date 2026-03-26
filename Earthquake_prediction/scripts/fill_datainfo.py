@@ -1,7 +1,7 @@
 import pandas as pd
 from pathlib import Path
 
-src_dir = Path('csv/channels/fdsn_rounded')
+src_dir = Path('csv/channels/fdsn-2')
 xlsx = Path('csv/datainfo.xlsx')
 
 rows = []
@@ -45,7 +45,7 @@ result = pd.DataFrame(rows)
 # Write to FDSN-ROUNDED sheet (replace if exists)
 with pd.ExcelWriter(xlsx, engine='openpyxl', mode='a',
                     if_sheet_exists='replace') as writer:
-    result.to_excel(writer, sheet_name='FDSN-ROUNDED', index=False)
+    result.to_excel(writer, sheet_name='FDSN-2', index=False)
 
 print("Done.")
 print(result.to_string())

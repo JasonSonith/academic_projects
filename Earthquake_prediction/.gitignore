@@ -1,7 +1,7 @@
 *.zip
 csv/
 observationSets/
-test_data/
+
 
 # Python virtual environments
 venv/

@@ -327,6 +327,42 @@ class Preprocess:
 
     # ── Stage 4: Plot seismic data ─────────────────────────────────
 
+    def _all_numeric_cols(self, df):
+        for c in df.columns:
+            if isinstance(c, int):
+                continue
+            try:
+                float(c)
+            except (ValueError, TypeError):
+                return False
+        return True
+
+    def _find_channel_source(self, file):
+        stem = file.stem
+        for suffix in ('_target_NLPSA_normalized', '_target_NLPSA', '_normalized'):
+            if stem.endswith(suffix):
+                source_stem = stem[:-len(suffix)]
+                candidates = [
+                    file.parent / (source_stem + '.csv'),
+                    file.parent.parent / (source_stem + '.csv'),
+                    file.parent.parent / 'channels' / (source_stem + '.csv'),
+                    file.parent.parent.parent / 'channels' / file.parent.name / (source_stem + '.csv'),
+                ]
+                for c in candidates:
+                    if c.exists():
+                        return c
+                break
+        return None
+
+    def _infer_columns_from_source(self, file, ncols):
+        source = self._find_channel_source(file)
+        if source:
+            src_df = self._read_file(source, nrows=0)
+            cols = [c for c in src_df.columns if c != 'timestamp']
+            if len(cols) == ncols:
+                return list(cols)
+        return None
+
     def plot_directory(self, directory):
         base = Path(directory)
         if not base.exists():
@@ -350,20 +386,27 @@ class Preprocess:
         for file in files:
             df = self._read_file(file)
             # Detect headerless files: pandas assigns integer column names
-            if all(isinstance(c, int) for c in df.columns):
+            if self._all_numeric_cols(df):
                 df = self._read_file(file, header=None)
                 ncols = len(df.columns)
                 ch_name = directory.name if directory.name in self.CHANNELS else None
-                if ncols == 4:
-                    df.columns = ['ch1', 'ch2', 'power_val', 'label']
-                elif ncols == 3:
-                    df.columns = ['norm_ch1', 'norm_ch2', 'norm_pv']
+                inferred = self._infer_columns_from_source(file, ncols)
+                if inferred:
+                    df.columns = inferred
                 elif ncols == 2:
                     df.columns = [ch_name or 'ch_val', 'label']
                 elif ncols == 1:
                     df.columns = [ch_name or 'norm_val']
                 else:
                     df.columns = [f'col_{i}' for i in range(ncols)]
+
+                # Inject timestamps from channel source for headerless NLPSA files
+                if 'timestamp' not in df.columns:
+                    source = self._find_channel_source(file)
+                    if source:
+                        ts = pd.read_csv(source, usecols=['timestamp'])
+                        if len(ts) == len(df):
+                            df.insert(0, 'timestamp', ts['timestamp'].values)
 
             # Detect x-axis
             if 'timestamp' in df.columns:
@@ -396,7 +439,12 @@ class Preprocess:
             if not plot_cols:
                 continue
 
-            graphs_dir = directory / 'graphs' / file.stem
+            display_stem = file.stem
+            for _sfx in ('_target_NLPSA_normalized', '_target_NLPSA', '_normalized'):
+                if display_stem.endswith(_sfx):
+                    display_stem = display_stem[:-len(_sfx)]
+                    break
+            graphs_dir = directory / 'graphs' / display_stem
             graphs_dir.mkdir(parents=True, exist_ok=True)
 
             for col in plot_cols:
@@ -419,7 +467,7 @@ class Preprocess:
                     fig.autofmt_xdate(rotation=30)
                 ax.set_xlabel(x_label)
                 ax.set_ylabel(col)
-                ax.set_title(f'{file.stem} — {col}')
+                ax.set_title(f'{display_stem} — {col}')
                 plt.tight_layout()
                 fig.savefig(graphs_dir / f'{col}.png', dpi=150)
                 plt.close(fig)
@@ -707,14 +755,13 @@ def main():
     # p.split_by_channel('csv_corrected/channels/fdsn_rounded')
 
     # # Stage 2: Drop timestamps, extract targets
-    # p.extract_targets('csv_corrected/channels/fdsn_rounded/', 'csv_corrected/target_NLPSA/fdsn_rounded/')
+    #p.extract_targets('test_data/channels/', 'test_data/target_NLPSA/')
 
     # # Stage 3: Min-max normalize to [-1,1], binary labels
     # p.normalize('csv_corrected/target_NLPSA/fdsn_rounded/', 'csv_corrected/normalized_NLPSA/fdsn_rounded/')
 
     # Stage 4: Generate plots
-    p.plot_directory('test_data/normalized_NLPSA')
-    p.plot_directory('test_data/target_NLPSA')
+    p.plot_directory('test_data/normalized_NLPSA/')
 
     # Stage 5: Create observation sets
     # p.create_observation_sets(
