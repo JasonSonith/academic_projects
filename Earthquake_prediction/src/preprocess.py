@@ -5,6 +5,7 @@ import shutil
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
 
 
 class Preprocess:
@@ -352,14 +353,15 @@ class Preprocess:
             if all(isinstance(c, int) for c in df.columns):
                 df = self._read_file(file, header=None)
                 ncols = len(df.columns)
+                ch_name = directory.name if directory.name in self.CHANNELS else None
                 if ncols == 4:
                     df.columns = ['ch1', 'ch2', 'power_val', 'label']
                 elif ncols == 3:
                     df.columns = ['norm_ch1', 'norm_ch2', 'norm_pv']
                 elif ncols == 2:
-                    df.columns = ['ch_val', 'label']
+                    df.columns = [ch_name or 'ch_val', 'label']
                 elif ncols == 1:
-                    df.columns = ['norm_val']
+                    df.columns = [ch_name or 'norm_val']
                 else:
                     df.columns = [f'col_{i}' for i in range(ncols)]
 
@@ -412,6 +414,9 @@ class Preprocess:
                 else:
                     ax.plot(x, y, color='blue', linewidth=0.4)
 
+                if x_label == 'Time':
+                    ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M:%S'))
+                    fig.autofmt_xdate(rotation=30)
                 ax.set_xlabel(x_label)
                 ax.set_ylabel(col)
                 ax.set_title(f'{file.stem} — {col}')
@@ -698,17 +703,18 @@ def main():
     p = Preprocess()
 
     # Stage 1: Parse channels — pivot into wide format
-    #p.parse_fdsn_events('csv/master_files/fdsn_files/processed/', 'csv_corrected/channels/fdsn_rounded/')
-    #p.split_by_channel('csv_corrected/channels/fdsn_rounded')
+    # p.parse_fdsn_events('csv/master_files/fdsn_files/processed/', 'csv_corrected/channels/fdsn_rounded/')
+    # p.split_by_channel('csv_corrected/channels/fdsn_rounded')
 
-    # Stage 2: Drop timestamps, extract targets
-    #p.extract_targets('csv_corrected/channels/fdsn_rounded/', 'csv_corrected/target_NLPSA/fdsn_rounded/')
+    # # Stage 2: Drop timestamps, extract targets
+    # p.extract_targets('csv_corrected/channels/fdsn_rounded/', 'csv_corrected/target_NLPSA/fdsn_rounded/')
 
-    # Stage 3: Min-max normalize to [-1,1], binary labels
-    #p.normalize('csv_corrected/target_NLPSA/fdsn_rounded/', 'csv_corrected/normalized_NLPSA/fdsn_rounded/')
+    # # Stage 3: Min-max normalize to [-1,1], binary labels
+    # p.normalize('csv_corrected/target_NLPSA/fdsn_rounded/', 'csv_corrected/normalized_NLPSA/fdsn_rounded/')
 
     # Stage 4: Generate plots
-    p.plot_directory('csv_corrected/Observation Set')
+    p.plot_directory('test_data/normalized_NLPSA')
+    p.plot_directory('test_data/target_NLPSA')
 
     # Stage 5: Create observation sets
     # p.create_observation_sets(

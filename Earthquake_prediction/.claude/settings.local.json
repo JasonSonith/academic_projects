@@ -15,7 +15,8 @@
       "Bash(grep \"\\\\.csv$\")",
       "Bash(pip install:*)",
       "Bash(grep -r \"matplotlib\\\\|pyplot\\\\|plot\\\\|figure\\\\|subplot\\\\|scatter\\\\|hist\\\\|imshow\" /mnt/c/Users/sonit/academic_projects/Earthquake_prediction --include=*.py --exclude-dir=venv)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(find /mnt/c/Users/sonit/academic_projects/Earthquake_prediction/test_data/raw_files -name \"IU.ANMO.00.*\" -delete)"
     ]
   }
 }
