@@ -5,7 +5,18 @@
       "Bash(source venv/bin/activate)",
       "Bash(source:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(python src/preprocess.py)",
+      "Bash(wc:*)",
+      "Bash(python:*)",
+      "Bash(python3:*)",
+      "Read(//tmp/**)",
+      "Bash(unzip -q /mnt/c/Users/Jason/academic_projects/Earthquake_prediction/csv/datainfo.xlsx -d excel_extract)",
+      "Bash(grep \"\\\\.csv$\")",
+      "Bash(pip install:*)",
+      "Bash(grep -r \"matplotlib\\\\|pyplot\\\\|plot\\\\|figure\\\\|subplot\\\\|scatter\\\\|hist\\\\|imshow\" /mnt/c/Users/sonit/academic_projects/Earthquake_prediction --include=*.py --exclude-dir=venv)",
+      "Bash(ls:*)",
+      "Bash(find /mnt/c/Users/sonit/academic_projects/Earthquake_prediction/test_data/raw_files -name \"IU.ANMO.00.*\" -delete)"
     ]
   }
 }
