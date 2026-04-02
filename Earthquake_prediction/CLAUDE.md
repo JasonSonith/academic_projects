@@ -29,6 +29,7 @@ raw_data/             # External reference data
 txt/                  # Text output files
 literature/           # Research papers and references
 directory_config/     # File management utilities
+nlpsa_results/        # Results after processing data
 ```
 
 ## Key Scripts
@@ -83,7 +84,8 @@ The user's Obsidian vault has a `Research/` folder with project-relevant notes a
 - `Research/Which Picker Fits My Data - Paper Notes.md` — paper notes on phase picker selection
 - `Research/NLPSA code/TrainEQPhasespaceTextWithDM_HHE - Code Walkthrough.md` — walkthrough of the NLPSA training code
 - `Research/libraries/` — reference notes on NumPy, ObsPy, and Pandas
-- `Research/NLPSA In Depth` — reference on how the algorithm works
+- `Research/NLPSA In Depth` — reference on how the NLPSA algorithm for predicting Earthquakes (where the preprocessed data goes) works
+- `Research/NLPSA Results Analysis Workflow` - Workflow for excel files in nlpsa_results
 
 Use these notes for context when the user references research, papers, or library usage.
 

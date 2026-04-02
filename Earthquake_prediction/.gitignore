@@ -1,6 +1,7 @@
 *.zip
 csv/
 observationSets/
+nlpsa_results/
 
 
 # Python virtual environments
