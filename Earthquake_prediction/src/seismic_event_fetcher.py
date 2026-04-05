@@ -37,6 +37,46 @@ import json
 warnings.filterwarnings('ignore', category=UserWarning)
 
 
+def log_run_history(mode: str, params: dict, history_file) -> None:
+    """Append a run entry to run_history.txt."""
+    from datetime import date
+    today = date.today().strftime("%Y-%m-%d")
+    history_file = Path(history_file)
+
+    lines = [f"=== {mode} Run: {today} ===\n"]
+
+    if mode == "Event":
+        lines.append(
+            f"station={params['station']} network={params['network']} "
+            f"start={params['start']} end={params['end']}\n"
+        )
+        lines.append(
+            f"min-mag={params['min_mag']} max-mag={params['max_mag']} "
+            f"max-distance={params['max_distance']} "
+            f"pre-event-minutes={params['pre_event_minutes']}\n"
+        )
+        lines.append(
+            f"purpose=event_files target={params['max_events']}_event\n"
+        )
+    else:  # Noise
+        lines.append(
+            f"station={params['station']} network={params['network']} "
+            f"non-event-start={params['non_event_start']}\n"
+        )
+        lines.append(
+            f"duration-minutes={params['duration_minutes']} "
+            f"spacing-days={params['spacing_days']}\n"
+        )
+        lines.append(
+            f"purpose=noise_files target={params['num_windows']}_non_event\n"
+        )
+
+    lines.append("\n")
+
+    with open(history_file, "a") as f:
+        f.writelines(lines)
+
+
 class SeismicEventFetcher:
     """Fetches and labels seismic event data with phase information."""
 
@@ -700,6 +740,67 @@ f"Elevation: {self.station_elevation:.1f}m")
         print(f"Output directory: {output_path.absolute()}")
         print("="*80)
 
+        history_file = Path(__file__).parent.parent / "run_history.txt"
+        log_run_history("Event", {
+            'station': self.station,
+            'network': self.network,
+            'start': start_date,
+            'end': end_date,
+            'min_mag': min_magnitude,
+            'max_mag': max_magnitude,
+            'max_distance': max_distance_km,
+            'pre_event_minutes': pre_event_minutes,
+            'max_events': max_events if max_events is not None else len(events),
+        }, history_file)
+
+    def fetch_non_events(
+        self,
+        start_date: str,
+        num_windows: int,
+        duration_minutes: float,
+        spacing_days: int,
+        output_dir: str,
+        history_file=None,
+    ) -> None:
+        """Download N pure-noise windows, spaced spacing_days apart."""
+        print("=" * 80)
+        print("SEISMIC EVENT FETCHER — NOISE-ONLY MODE")
+        print("=" * 80)
+
+        self.get_station_coordinates()
+
+        output_path = Path(output_dir)
+        output_path.mkdir(parents=True, exist_ok=True)
+
+        current_date = start_date
+        successful = 0
+
+        for i in range(num_windows):
+            print(f"\n{'=' * 80}")
+            print(f"Non-event window {i + 1}/{num_windows}  start={current_date}")
+            print(f"{'=' * 80}")
+
+            if self.process_non_event(current_date, output_path, duration_minutes):
+                successful += 1
+
+            dt = datetime.strptime(current_date, "%Y-%m-%d")
+            current_date = (dt + timedelta(days=spacing_days)).strftime("%Y-%m-%d")
+
+        print(f"\nCompleted: {successful}/{num_windows} windows downloaded")
+        print(f"Output directory: {output_path.absolute()}")
+
+        if history_file is None:
+            history_file = Path(__file__).parent.parent / "run_history.txt"
+
+        log_run_history("Noise", {
+            'station': self.station,
+            'network': self.network,
+            'non_event_start': start_date,
+            'num_windows': num_windows,
+            'duration_minutes': duration_minutes,
+            'spacing_days': spacing_days,
+        }, history_file)
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -731,9 +832,18 @@ def main():
     # Data center
     parser.add_argument('--data-center', type=str, default='IRIS', help='FDSN data center (IRIS, USGS, etc.)')
 
+    # Non-event mode arguments
+    parser.add_argument('--non-events-only', type=int, default=None,
+                        help='Download N noise-only windows (skips earthquake search)')
+    parser.add_argument('--non-event-start', type=str, default=None,
+                        help='Start date for non-event windows (YYYY-MM-DD). Required with --non-events-only')
+    parser.add_argument('--non-event-duration-minutes', type=float, default=120,
+                        help='Duration of each noise window in minutes (default: 120)')
+    parser.add_argument('--non-event-spacing-days', type=int, default=7,
+                        help='Days between successive noise window start times (default: 7)')
+
     args = parser.parse_args()
 
-    # Create fetcher
     fetcher = SeismicEventFetcher(
         station=args.station,
         network=args.network,
@@ -742,18 +852,28 @@ def main():
         data_center=args.data_center
     )
 
-    # Fetch events
-    fetcher.fetch_events(
-        start_date=args.start_date,
-        end_date=args.end_date,
-        min_magnitude=args.min_magnitude,
-        max_magnitude=args.max_magnitude,
-        max_distance_km=args.max_distance,
-        output_dir=args.output_dir,
-        pre_event_minutes=args.pre_event_minutes,
-        post_event_minutes=args.post_event_minutes,
-        max_events=args.max_events
-    )
+    if args.non_events_only is not None:
+        if args.non_event_start is None:
+            parser.error("--non-event-start is required when using --non-events-only")
+        fetcher.fetch_non_events(
+            start_date=args.non_event_start,
+            num_windows=args.non_events_only,
+            duration_minutes=args.non_event_duration_minutes,
+            spacing_days=args.non_event_spacing_days,
+            output_dir=args.output_dir,
+        )
+    else:
+        fetcher.fetch_events(
+            start_date=args.start_date,
+            end_date=args.end_date,
+            min_magnitude=args.min_magnitude,
+            max_magnitude=args.max_magnitude,
+            max_distance_km=args.max_distance,
+            output_dir=args.output_dir,
+            pre_event_minutes=args.pre_event_minutes,
+            post_event_minutes=args.post_event_minutes,
+            max_events=args.max_events,
+        )
 
 
 if __name__ == "__main__":
