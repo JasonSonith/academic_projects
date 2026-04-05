@@ -772,10 +772,11 @@ f"Elevation: {self.station_elevation:.1f}m")
         output_path = Path(output_dir)
         output_path.mkdir(parents=True, exist_ok=True)
 
-        current_date = start_date
+        current_dt = UTCDateTime(start_date)
         successful = 0
 
         for i in range(num_windows):
+            current_date = current_dt.strftime("%Y-%m-%d")
             print(f"\n{'=' * 80}")
             print(f"Non-event window {i + 1}/{num_windows}  start={current_date}")
             print(f"{'=' * 80}")
@@ -783,8 +784,7 @@ f"Elevation: {self.station_elevation:.1f}m")
             if self.process_non_event(current_date, output_path, duration_minutes):
                 successful += 1
 
-            dt = datetime.strptime(current_date, "%Y-%m-%d")
-            current_date = (dt + timedelta(days=spacing_days)).strftime("%Y-%m-%d")
+            current_dt += spacing_days * 86400
 
         print(f"\nCompleted: {successful}/{num_windows} windows downloaded")
         print(f"Output directory: {output_path.absolute()}")
@@ -815,8 +815,8 @@ def main():
     parser.add_argument('--channel', type=str, default='HH*', help='Channel code (e.g., HH* for all broadband channels)')
 
     # Search parameters
-    parser.add_argument('--start-date', type=str, required=True, help='Start date (YYYY-MM-DD)')
-    parser.add_argument('--end-date', type=str, required=True, help='End date (YYYY-MM-DD)')
+    parser.add_argument('--start-date', type=str, default=None, help='Start date (YYYY-MM-DD). Required for event mode.')
+    parser.add_argument('--end-date', type=str, default=None, help='End date (YYYY-MM-DD). Required for event mode.')
     parser.add_argument('--min-magnitude', type=float, default=4.0, help='Minimum earthquake magnitude')
     parser.add_argument('--max-magnitude', type=float, default=7.0, help='Maximum earthquake magnitude')
     parser.add_argument('--max-distance', type=float, default=500, help='Maximum distance from station (km)')
@@ -863,6 +863,8 @@ def main():
             output_dir=args.output_dir,
         )
     else:
+        if args.start_date is None or args.end_date is None:
+            parser.error("--start-date and --end-date are required for event mode")
         fetcher.fetch_events(
             start_date=args.start_date,
             end_date=args.end_date,
