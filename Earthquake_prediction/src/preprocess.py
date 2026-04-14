@@ -272,8 +272,8 @@ class Preprocess:
     def normalize_file(self, file, output_base):
         print(f"Normalizing {file}...")
         df = self._read_file(file, header=None)
-        df = self.normalize_columns(df)
         df = self.bool_conversion(df)
+        df = self.normalize_columns(df)
         self._write_csv(df, output_base / f"{file.stem}_normalized.csv", header=False)
 
         print(f"Finished normalizing {file} to {output_base}!")
@@ -312,10 +312,9 @@ class Preprocess:
 
                 if len(df.columns) >= 2:
                     new_df = self.bool_conversion(df)
+                    new_df = self.normalize_columns(new_df)
                 else:
-                    new_df = df.copy()
-
-                new_df = self.normalize_columns(new_df)
+                    new_df = self.normalize_columns(df.copy())
 
                 output_dir = output_base / ch
                 output_dir.mkdir(parents=True, exist_ok=True)
@@ -751,17 +750,17 @@ def main():
     p = Preprocess()
 
     # Stage 1: Parse channels — pivot into wide format
-    # p.parse_fdsn_events('csv/master_files/fdsn_files/processed/', 'csv_corrected/channels/fdsn_rounded/')
-    # p.split_by_channel('csv_corrected/channels/fdsn_rounded')
+    #p.parse_fdsn_events('csv/raw_files/unprocessed/', 'csv/channels/fdsn_3/')
+    #p.split_by_channel('csv/channels/fdsn_3')
 
     # # Stage 2: Drop timestamps, extract targets
-    #p.extract_targets('test_data/channels/', 'test_data/target_NLPSA/')
+    #p.extract_targets('csv/channels/fdsn_3', 'csv/target-nlpsa/')
 
     # # Stage 3: Min-max normalize to [-1,1], binary labels
-    # p.normalize('csv_corrected/target_NLPSA/fdsn_rounded/', 'csv_corrected/normalized_NLPSA/fdsn_rounded/')
+    p.normalize('csv/target-nlpsa/fdsn_3/', 'csv/normalized/fdsn_3/')
 
     # Stage 4: Generate plots
-    p.plot_directory('test_data/normalized_NLPSA/')
+    #p.plot_directory('csv/channels/fdsn_3')
 
     # Stage 5: Create observation sets
     # p.create_observation_sets(
