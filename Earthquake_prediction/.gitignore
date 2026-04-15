@@ -4,9 +4,7 @@ observationSets/
 <<<<<<< HEAD
 nlpsa-results/
 =======
-nlpsa_results/*
 
->>>>>>> 569699c01cf12a9cc209e64e451b3b137efed3bc
 
 # Python virtual environments
 venv/
