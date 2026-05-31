@@ -31,3 +31,60 @@ def bucket_by_period(df, freq='D'):
     # keep only periods that actually have events
     buckets = buckets[buckets['count'] > 0]
     return buckets
+
+
+def _save(fig, out_dir, name):
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_dir / name, dpi=150)
+    plt.close(fig)
+
+
+def plot_frequency(buckets, out_dir):
+    fig, ax = plt.subplots(figsize=(14, 4))
+    ax.bar(buckets.index, buckets['count'], width=0.8, color='steelblue')
+    ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m-%d'))
+    fig.autofmt_xdate(rotation=30)
+    ax.set_xlabel('Date')
+    ax.set_ylabel('Number of earthquakes')
+    ax.set_title('Earthquake frequency over time')
+    fig.tight_layout()
+    _save(fig, out_dir, 'frequency.png')
+
+
+def plot_magnitude(df, out_dir):
+    fig, ax = plt.subplots(figsize=(14, 4))
+    ax.scatter(df['time'], df['mag'], s=10, color='darkred', alpha=0.6)
+    ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m-%d'))
+    fig.autofmt_xdate(rotation=30)
+    ax.set_xlabel('Time')
+    ax.set_ylabel('Magnitude')
+    ax.set_title('Magnitude over time')
+    fig.tight_layout()
+    _save(fig, out_dir, 'magnitude.png')
+
+
+def plot_cumulative(df, out_dir):
+    fig, ax = plt.subplots(figsize=(14, 4))
+    cumulative = np.arange(1, len(df) + 1)
+    ax.step(df['time'], cumulative, where='post', color='seagreen')
+    ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m-%d'))
+    fig.autofmt_xdate(rotation=30)
+    ax.set_xlabel('Time')
+    ax.set_ylabel('Cumulative number of earthquakes')
+    ax.set_title('Cumulative earthquake count')
+    fig.tight_layout()
+    _save(fig, out_dir, 'cumulative.png')
+
+
+def plot_energy(buckets, out_dir):
+    fig, ax = plt.subplots(figsize=(14, 4))
+    ax.bar(buckets.index, buckets['energy'], width=0.8, color='darkorange')
+    ax.set_yscale('log')
+    ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m-%d'))
+    fig.autofmt_xdate(rotation=30)
+    ax.set_xlabel('Date')
+    ax.set_ylabel('Energy released (joules, log scale)')
+    ax.set_title('Seismic energy release over time')
+    fig.tight_layout()
+    _save(fig, out_dir, 'energy.png')

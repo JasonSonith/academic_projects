@@ -63,3 +63,30 @@ def test_bucket_by_period_daily():
     assert buckets['energy'].iloc[0] == pytest.approx(2 * 10 ** 10.8)
     # energy on day 2 = 10^12.3
     assert buckets['energy'].iloc[1] == pytest.approx(10 ** 12.3)
+
+from catalog_trends import (
+    plot_frequency, plot_magnitude, plot_cumulative, plot_energy,
+)
+
+def _sample_df():
+    return pd.DataFrame({
+        'time': pd.to_datetime([
+            '2026-05-01T10:00:00Z', '2026-05-01T20:00:00Z',
+            '2026-05-02T09:00:00Z',
+        ], utc=True),
+        'mag': [4.0, 4.0, 5.0],
+    })
+
+def test_plots_produce_pngs(tmp_path):
+    df = _sample_df()
+    buckets = bucket_by_period(df, freq='D')
+
+    plot_frequency(buckets, tmp_path)
+    plot_magnitude(df, tmp_path)
+    plot_cumulative(df, tmp_path)
+    plot_energy(buckets, tmp_path)
+
+    for name in ('frequency.png', 'magnitude.png', 'cumulative.png', 'energy.png'):
+        f = tmp_path / name
+        assert f.exists(), f"{name} not created"
+        assert f.stat().st_size > 0, f"{name} is empty"
