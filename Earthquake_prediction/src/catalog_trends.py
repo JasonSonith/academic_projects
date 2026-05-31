@@ -106,6 +106,9 @@ def main():
 
     out_dir = input_path.parent / 'graphs'
     buckets = bucket_by_period(df, freq=freq)
+    if buckets.empty:
+        print(f"No complete {freq} buckets produced - nothing to plot.")
+        return
 
     plot_frequency(buckets, out_dir)
     plot_magnitude(df, out_dir)
