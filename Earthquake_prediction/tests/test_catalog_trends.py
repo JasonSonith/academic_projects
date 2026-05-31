@@ -41,3 +41,25 @@ def test_magnitude_to_energy_vectorized():
     out = magnitude_to_energy(pd.Series([4.0, 5.0]))
     assert out.iloc[0] == pytest.approx(10 ** 10.8)
     assert out.iloc[1] == pytest.approx(10 ** 12.3)
+
+from catalog_trends import bucket_by_period
+
+def test_bucket_by_period_daily():
+    df = pd.DataFrame({
+        'time': pd.to_datetime([
+            '2026-05-01T10:00:00Z', '2026-05-01T20:00:00Z',  # 2 on day 1
+            '2026-05-02T09:00:00Z',                          # 1 on day 2
+        ], utc=True),
+        'mag': [4.0, 4.0, 5.0],
+    })
+
+    buckets = bucket_by_period(df, freq='D')
+
+    # one row per day present
+    assert len(buckets) == 2
+    # counts per day
+    assert list(buckets['count']) == [2, 1]
+    # energy on day 1 = 2 * 10^10.8
+    assert buckets['energy'].iloc[0] == pytest.approx(2 * 10 ** 10.8)
+    # energy on day 2 = 10^12.3
+    assert buckets['energy'].iloc[1] == pytest.approx(10 ** 12.3)
