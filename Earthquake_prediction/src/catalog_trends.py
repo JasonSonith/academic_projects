@@ -33,6 +33,14 @@ def bucket_by_period(df, freq='D'):
     return buckets
 
 
+def _bar_width(index):
+    """Bar width (in matplotlib date-units = days) = 80% of the median bucket spacing."""
+    if len(index) < 2:
+        return 0.8
+    spacings = np.diff(mdates.date2num(index))
+    return 0.8 * float(np.median(spacings))
+
+
 def _save(fig, out_dir, name):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -42,7 +50,8 @@ def _save(fig, out_dir, name):
 
 def plot_frequency(buckets, out_dir):
     fig, ax = plt.subplots(figsize=(14, 4))
-    ax.bar(buckets.index, buckets['count'], width=0.8, color='steelblue')
+    width = _bar_width(buckets.index)
+    ax.bar(buckets.index, buckets['count'], width=width, color='steelblue')
     ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m-%d'))
     fig.autofmt_xdate(rotation=30)
     ax.set_xlabel('Date')
@@ -79,7 +88,8 @@ def plot_cumulative(df, out_dir):
 
 def plot_energy(buckets, out_dir):
     fig, ax = plt.subplots(figsize=(14, 4))
-    ax.bar(buckets.index, buckets['energy'], width=0.8, color='darkorange')
+    width = _bar_width(buckets.index)
+    ax.bar(buckets.index, buckets['energy'], width=width, color='darkorange')
     ax.set_yscale('log')
     ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m-%d'))
     fig.autofmt_xdate(rotation=30)
