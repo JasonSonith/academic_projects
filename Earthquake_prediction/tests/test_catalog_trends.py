@@ -29,3 +29,15 @@ def test_load_catalog_cleans_and_filters(tmp_path):
     assert list(df["time"]) == sorted(df["time"])
     # time column is real datetime
     assert pd.api.types.is_datetime64_any_dtype(df["time"])
+
+import pytest
+from catalog_trends import magnitude_to_energy
+
+def test_magnitude_to_energy_scalar():
+    # E = 10^(1.5*mag + 4.8); mag 4.0 -> 10^10.8
+    assert magnitude_to_energy(4.0) == pytest.approx(10 ** 10.8)
+
+def test_magnitude_to_energy_vectorized():
+    out = magnitude_to_energy(pd.Series([4.0, 5.0]))
+    assert out.iloc[0] == pytest.approx(10 ** 10.8)
+    assert out.iloc[1] == pytest.approx(10 ** 12.3)

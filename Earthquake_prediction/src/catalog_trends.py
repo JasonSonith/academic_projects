@@ -15,3 +15,8 @@ def load_catalog(path):
     df = df[df['type'] == 'earthquake']
     df = df.sort_values('time').reset_index(drop=True)
     return df
+
+
+def magnitude_to_energy(mag):
+    """Gutenberg-Richter energy in joules: E = 10^(1.5*mag + 4.8)."""
+    return 10.0 ** (1.5 * mag + 4.8)
