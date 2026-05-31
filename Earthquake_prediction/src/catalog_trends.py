@@ -88,3 +88,32 @@ def plot_energy(buckets, out_dir):
     ax.set_title('Seismic energy release over time')
     fig.tight_layout()
     _save(fig, out_dir, 'energy.png')
+
+
+def main():
+    # Path to the USGS catalog CSV. Change this to point at your data.
+    input_path = Path(r"C:\Users\pnand\OneDrive\Nando\Raw Datasets\all_month.csv")
+    freq = 'D'  # 'D' = daily, 'h' = hourly
+
+    if not input_path.exists():
+        print(f"Input file not found: {input_path}")
+        return
+
+    df = load_catalog(input_path)
+    if df.empty:
+        print("No earthquake rows after cleaning/filtering — nothing to plot.")
+        return
+
+    out_dir = input_path.parent / 'graphs'
+    buckets = bucket_by_period(df, freq=freq)
+
+    plot_frequency(buckets, out_dir)
+    plot_magnitude(df, out_dir)
+    plot_cumulative(df, out_dir)
+    plot_energy(buckets, out_dir)
+
+    print(f"Plotted {len(df)} earthquakes ({freq} buckets) -> {out_dir}")
+
+
+if __name__ == '__main__':
+    main()
